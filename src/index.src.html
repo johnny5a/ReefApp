@@ -326,8 +326,9 @@ function load(){
   s.deleted=s.deleted||{};
   return s;
 }
-function persist(){
+function persist(quiet){
   try{ localStorage.setItem(LS, JSON.stringify(state)); }catch(e){}
+  if(!quiet) scheduleBackup();
 }
 function cur(){ return state.surveys[state.currentId]; }
 function touch(sv){ sv.updatedAt=Date.now(); persist(); }
@@ -471,12 +472,23 @@ function renderLog(main){
   <div class="card">
     <h3>Send &amp; back up</h3>
     <p class="hint">REEF species lists, sites and site histories ${/^\d{4}-/.test(DATA_DATE)?"updated "+new Date(DATA_DATE+"T12:00:00").toLocaleDateString():"not downloaded yet"}. They refresh from reef.org each month.</p>
-    <p class="hint">Surveys live only on this phone. ${state.settings.lastBackup?"Last backup "+new Date(state.settings.lastBackup).toLocaleDateString()+".":"<b style='color:var(--warn)'>Not backed up yet.</b>"} ${lb&&unsaved.length?`${unsaved.length} changed since then. `:""}A backup file saved to iCloud Drive can be restored on any device.</p>
+    ${ghToken()?`<p class="hint"><b>Automatic backup is on.</b> Every change is saved to a private backup in your GitHub account a few seconds later, whenever you have signal. ${state.settings.ghError?`<b style="color:var(--warn)">Last try failed: ${esc(state.settings.ghError)}.</b> `:state.settings.lastBackupAuto?"Last backed up "+fmtWhen(state.settings.lastBackupAuto)+". ":""}${unsaved.length?`${unsaved.length} change${unsaved.length===1?"":"s"} waiting. `:""}</p>`
+    :`<p class="hint">Surveys live only on this phone. ${state.settings.lastBackup?"Last backup "+new Date(state.settings.lastBackup).toLocaleDateString()+".":"<b style='color:var(--warn)'>Not backed up yet.</b>"} ${lb&&unsaved.length?`${unsaved.length} changed since then. `:""}</p>
+    <details class="ghsetup" ${state.settings.lastBackup?"":"open"}><summary><b>Turn on automatic backup</b> (recommended)</summary>
+      <p class="hint">Saves every change to a private backup in your GitHub account, with no tapping. GitHub keeps every earlier version, and a new phone gets your surveys back by turning this on there.</p>
+      <ol class="hint" style="padding-left:18px;margin:6px 0">
+        <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=REEF%20Dive%20Survey" target="_blank" rel="noopener">Make a GitHub key</a> (the “gist” box is already ticked). Pick “No expiration”, tap <b>Generate token</b>, and copy it.</li>
+        <li>Paste it here. It stays on this phone only.</li>
+      </ol>
+      <div class="row"><input type="password" id="ghTokenIn" class="grow" placeholder="ghp_…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub key"><button class="btn sm" data-act="gh-on">Turn on</button></div>
+    </details>`}
     <div class="row">
       <button class="btn ghost" data-act="copy-ready">Copy all ready surveys for Claude</button>
       ${counts.ready?`<button class="btn ghost" data-act="all-entered">Mark ${counts.ready===1?"the ready survey":"all "+counts.ready+" ready"} as entered</button>`:""}
-      <button class="btn ghost" data-act="backup">Back up</button>
-      <button class="btn ghost" data-act="restore">Restore</button>
+      ${ghToken()?`<button class="btn ghost" data-act="gh-now">Back up now</button><button class="btn ghost" data-act="gh-restore">Restore from GitHub</button>`:""}
+      <button class="btn ghost" data-act="backup">${ghToken()?"Save a backup file":"Back up"}</button>
+      <button class="btn ghost" data-act="restore">Restore${ghToken()?" from a file":""}</button>
+      ${ghToken()?`<button class="btn ghost" data-act="gh-off">Turn off automatic backup</button>`:""}
     </div>
     <input type="file" id="restoreFile" accept="application/json,.json" hidden>
   </div>`;
@@ -1077,7 +1089,22 @@ document.addEventListener("click", async e=>{
     return;
   }
   if(act==="dl-csv"){ saveFile(`reef-${sv.info.date}-${(sv.info.siteName||"site").replace(/[^a-z0-9]+/gi,"-")}.csv`, toCSV(sv), "text/csv"); return; }
-  if(act==="backup"){ const d=new Date().toISOString().slice(0,10); saveFile(`reef-surveys-backup-${d}.json`, JSON.stringify({app:"REEF Dive Survey",exported:new Date().toISOString(),...state},null,1), "application/json"); state.settings.lastBackup=Date.now(); persist(); render(); return; }
+  if(act==="backup"){ const d=new Date().toISOString().slice(0,10), at=Date.now(); if(await saveFile(`reef-surveys-backup-${d}.json`, backupJSON(), "application/json")){ state.settings.lastBackup=at; persist(true); render(); toast("Backup saved"); } return; }
+  if(act==="gh-on"){
+    const tok=($("#ghTokenIn")?.value||"").trim(); if(!tok){ toast("Paste your GitHub key first"); return; }
+    t.disabled=true; t.textContent="Connecting…";
+    try{
+      await gh("/gists?per_page=1",{},tok);
+      const added=await ghRestore(tok);
+      localStorage.setItem(GH_KEY,tok); state.settings.ghError=""; persist(true);
+      toast(added?`Automatic backup on · restored ${added} survey${added===1?"":"s"}`:"Automatic backup on");
+      await autoBackup(); render();
+    }catch(err){ t.disabled=false; t.textContent="Turn on"; toast(err.status===401?"GitHub didn't accept that key":err.status===403||err.status===404?"That key needs the “gist” box ticked":"Couldn't reach GitHub. Try again with signal"); }
+    return;
+  }
+  if(act==="gh-now"){ await autoBackup(); toast(state.settings.ghError?"Backup failed: "+state.settings.ghError:"Backed up"); return; }
+  if(act==="gh-restore"){ try{ const n=await ghRestore(); persist(); render(); toast(n===null?"No backup found on GitHub":`Restored ${n} survey${n===1?"":"s"}`); }catch(_){ toast("Couldn't reach GitHub"); } return; }
+  if(act==="gh-off"){ confirmBox("Turn off automatic backup on this phone? Your backup stays in GitHub.",()=>{ try{ localStorage.removeItem(GH_KEY); }catch(_){} state.settings.gistId=""; state.settings.ghError=""; persist(true); setSync("Offline ready",true); render(); },"Turn off"); return; }
   if(act==="restore"){ $("#restoreFile").click(); return; }
   if(act==="copy-ready"){
     const ready=readySurveys(); if(!ready.length){toast("No surveys are marked ready");return;}
@@ -1103,6 +1130,7 @@ document.addEventListener("input", e=>{
   if(el.id==="siteQ"){ ui.siteQ=el.value; renderSitePicker($("#main"),sv); const q=$("#siteQ"); q.focus(); q.setSelectionRange(q.value.length,q.value.length); return; }
   if(el.id==="q"){ ui.q=el.value; ui.qStale=false; renderSpecies($("#main"),sv,true); return; }
   if(el.id==="memberNo"||el.id==="lastName"){ saveDiverField(el); return; }
+  if(el.id==="ghTokenIn") return;
   if(!sv) return;
   const fields=["nickname","siteName","zone","date","startTime","bottomTime","tempBottom","tempSurface","avgDepth","maxDepth","notes"];
   if(fields.includes(el.id)){
@@ -1149,18 +1177,78 @@ function confirmBox(msg, onYes, yes="Delete", cls="danger"){
 function saveFile(name, text, type){
   const blob=new Blob([text],{type});
   const file=new File([blob],name,{type});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){ navigator.share({files:[file],title:name}).catch(()=>{}); return; }
+  if(navigator.canShare&&navigator.canShare({files:[file]})) return navigator.share({files:[file],title:name}).then(()=>true,()=>false);
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+  return Promise.resolve(true);
 }
+/* Merge a backup into this phone: newer copy of each survey wins; nothing here is deleted. Returns surveys added or updated. */
+function mergeBackup(data){
+  let added=0;
+  for(const sv of Object.values(data.surveys||{})){ if(state.deleted?.[sv.id]) continue; const l=state.surveys[sv.id]; if(!l||(sv.updatedAt||0)>(l.updatedAt||0)){ state.surveys[sv.id]=sv; added++; } }
+  if(data.settings){ const sites=state.settings.sites||[]; for(const s of data.settings.sites||[]) if(!sites.find(x=>x.name.toLowerCase()===s.name.toLowerCase())) sites.push(s); state.settings.sites=sites; if(!state.settings.memberNo) state.settings.memberNo=data.settings.memberNo||""; if(!state.settings.lastName) state.settings.lastName=data.settings.lastName||""; }
+  return added;
+}
+
+/* ---------- Automatic backup to a secret GitHub gist ----------
+   The key is kept in its own localStorage entry so it never goes into a backup file.
+   Each phone writes its own file in the gist; GitHub keeps every earlier version. */
+const GH_KEY="reef-gh-token", GH_DESC="REEF Dive Survey backup";
+const ghToken=()=>{ try{ return localStorage.getItem(GH_KEY)||""; }catch(_){ return ""; } };
+let ghTimer=null, ghBusy=false;
+function backupJSON(){ const {settings,...rest}=state; return JSON.stringify({app:"REEF Dive Survey",exported:new Date().toISOString(),...rest,settings:{...settings,gistId:undefined,ghError:undefined,deviceId:undefined}},null,1); }
+async function gh(path,opt={},token=ghToken()){
+  const r=await fetch("https://api.github.com"+path,{...opt,cache:"no-store",headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json",...(opt.body?{"Content-Type":"application/json"}:{})}});
+  if(!r.ok){ const e=new Error("GitHub "+r.status); e.status=r.status; throw e; }
+  return r.status===204?null:r.json();
+}
+async function ghFindGist(token){
+  if(state.settings.gistId) return state.settings.gistId;
+  for(let page=1;page<=10;page++){ const l=await gh(`/gists?per_page=100&page=${page}`,{},token); const g=l.find(x=>x.description===GH_DESC); if(g) return (state.settings.gistId=g.id); if(l.length<100) break; }
+  return null;
+}
+function deviceFile(){ if(!state.settings.deviceId) state.settings.deviceId=Math.random().toString(36).slice(2,8); return `reef-surveys-${state.settings.deviceId}.json`; }
+function fmtWhen(t){ const d=new Date(t), today=new Date().toDateString()===d.toDateString(); return today?d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):d.toLocaleDateString(); }
+function backupPill(){
+  if(!ghToken()) return;
+  if(state.settings.ghError) setSync("Backup: "+state.settings.ghError,false);
+  else if(state.settings.lastBackupAuto) setSync("Backed up "+fmtWhen(state.settings.lastBackupAuto),true);
+}
+function scheduleBackup(){ if(!ghToken()) return; clearTimeout(ghTimer); ghTimer=setTimeout(autoBackup,5000); }
+async function autoBackup(){
+  if(!ghToken()||ghBusy) return;
+  if(!navigator.onLine){ setSync("Backup waits for signal",false); return; }
+  ghBusy=true; const started=Date.now();
+  try{
+    const files={[deviceFile()]:{content:backupJSON()}};
+    let id=await ghFindGist();
+    if(id){ try{ await gh("/gists/"+id,{method:"PATCH",body:JSON.stringify({files})}); }catch(e){ if(e.status!==404) throw e; id=null; state.settings.gistId=""; } }
+    if(!id){ const g=await gh("/gists",{method:"POST",body:JSON.stringify({description:GH_DESC,public:false,files})}); state.settings.gistId=g.id; }
+    state.settings.lastBackup=state.settings.lastBackupAuto=started; state.settings.ghError="";
+  }catch(e){ state.settings.ghError = e.status===401||e.status===403?"GitHub key isn't working":"couldn't reach GitHub"; }
+  ghBusy=false; persist(true); backupPill();
+  if(ui.tab==="log"&&!document.activeElement?.matches("input,textarea")) render();
+}
+/* Pull every phone's file from the gist and merge it in. */
+async function ghRestore(token=ghToken()){
+  const id=await ghFindGist(token); if(!id) return null;
+  const g=await gh("/gists/"+id,{},token); let added=0;
+  for(const f of Object.values(g.files||{})){
+    if(!/^reef-surveys-.*\.json$/.test(f.filename)) continue;
+    const txt=f.truncated? await (await fetch(f.raw_url,{cache:"no-store"})).text() : f.content;
+    try{ added+=mergeBackup(JSON.parse(txt)); }catch(_){}
+  }
+  return added;
+}
+window.addEventListener("online", ()=>{ if(ghToken()) autoBackup(); });
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden" && ghTimer && ghToken()){ clearTimeout(ghTimer); ghTimer=null; autoBackup(); } });
+
 document.addEventListener("change", async e=>{
   if(e.target.id!=="restoreFile") return;
   const f=e.target.files[0]; if(!f) return;
   try{
     const data=JSON.parse(await f.text());
     if(!data.surveys) throw new Error("not a backup");
-    let added=0;
-    for(const sv of Object.values(data.surveys)){ const l=state.surveys[sv.id]; if(!l||(sv.updatedAt||0)>(l.updatedAt||0)){ state.surveys[sv.id]=sv; added++; } }
-    if(data.settings){ const sites=state.settings.sites||[]; for(const s of data.settings.sites||[]) if(!sites.find(x=>x.name.toLowerCase()===s.name.toLowerCase())) sites.push(s); state.settings.sites=sites; if(!state.settings.memberNo) state.settings.memberNo=data.settings.memberNo||""; if(!state.settings.lastName) state.settings.lastName=data.settings.lastName||""; }
+    const added=mergeBackup(data);
     persist(); render(); toast(`Restored ${added} survey${added===1?"":"s"}`);
   }catch(_){ toast("That file isn't a REEF Dive Survey backup"); }
   e.target.value="";
@@ -1171,6 +1259,7 @@ let downloads=null;
 render();
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").then(()=>setSync("Offline ready",true)).catch(()=>setSync("Online only",false)); }
 if(navigator.storage&&navigator.storage.persist){ navigator.storage.persist().catch(()=>{}); }
+if(ghToken()){ setTimeout(()=>{ backupPill(); const lb=state.settings.lastBackupAuto||0; if(Object.values(state.surveys).some(s=>!s.example&&(s.updatedAt||0)>lb)) autoBackup(); },1500); }
 </script>
 </body>
 </html>
