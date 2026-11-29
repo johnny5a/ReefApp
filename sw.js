@@ -1,5 +1,5 @@
 // Offline cache for REEF Dive Survey. Bump VERSION when you change any file.
-const VERSION = "reef-survey-data-202611170721";
+const VERSION = "reef-survey-v22";
 // Map tiles and fonts live in their own cache so an app or data update does not wipe the offline map.
 const KEEP = "reef-keep-v1", KEEP_MAX = 1500;
 const CORE = ["./", "index.html", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png"];
@@ -24,9 +24,16 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   // The app page: network first so updates arrive, cached copy on the boat.
+  // With weak signal, don't wait more than 3 s: show the saved copy and let the download finish in the background.
   if (req.mode === "navigate") {
-    e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put("index.html", copy)); return r; })
-      .catch(() => caches.match("index.html")));
+    const net = fetch(req).then(r => {
+      if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(VERSION).then(c => c.put("index.html", copy))); }
+      return r;
+    });
+    e.waitUntil(net.catch(() => {}));
+    const slow = new Promise(res => setTimeout(res, 3000)).then(() => caches.match("index.html")).then(hit => hit || net);
+    e.respondWith(Promise.race([net.catch(() => caches.match("index.html")), slow])
+      .then(r => r || caches.match("index.html")));
     return;
   }
   // Map tiles you've viewed and Google Fonts: cache first, kept across updates (oldest dropped past KEEP_MAX).
