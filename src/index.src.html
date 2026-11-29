@@ -827,7 +827,15 @@ function renderSpecies(main, sv, keepFocus){
   const sortBy = (wantSort==="freq" && !freq) ? "az" : wantSort;
   let body="";
   const unlHits = ui.q.trim() ? unlSearch(ui.q,40) : [];
-  if(ui.filter==="unlisted" && !ui.q.trim()){ body = (sv.unlisted||[]).length ? (sv.unlisted||[]).map(u=>unlRow(UNL_BY[u.sci]||{name:u.name,sci:u.sci||"",fam:"",regs:[]},sv)).join("") : `<div class="empty">No unlisted species yet. Search above: species from REEF's other regions appear under “Other REEF species”.</div>`; }
+  if(ui.filter==="unlisted" && !ui.q.trim()){
+    // Pick from a list: your unlisted species first, then species from neighbouring REEF regions (likeliest strays), A–Z.
+    const mineU=(sv.unlisted||[]).filter(u=>u.sci), mineSci=new Set(mineU.map(u=>u.sci));
+    const near=R?.near||[], nearNames=near.map(c=>REGIONS.find(r=>r.code===c)?.name||({TEP:"the Tropical Eastern Pacific",PNW:"the Pacific Northwest",HAW:"Hawaii",SOP:"the South Pacific",CIP:"the Indo-Pacific",IORS:"the Indian Ocean & Red Sea",SAS:"the South Atlantic States",NE:"the Northeast",EAM:"the Eastern Atlantic & Med",TWA:"the Caribbean",PAC:"California"})[c]||c).join(", ");
+    const likely=UNL.filter(u=>!mineSci.has(u.sci) && u.regs.some(r=>near.includes(r))).sort((a,b)=>a.name.localeCompare(b.name));
+    body = (mineU.length?`<div class="fam">On this survey</div>`+mineU.map(u=>unlRow(UNL_BY[u.sci]||{name:u.name,sci:u.sci,fam:u.fam||"",regs:[]},sv)).join(""):"")
+      + (likely.length?`<div class="fam">Likely strays${nearNames?` from ${esc(nearNames)}`:""} (${likely.length})</div>`+likely.map(u=>unlRow(u,sv)).join(""):"")
+      + `<div class="empty">Not here? Search above: all ${UNL.length.toLocaleString()} species from REEF's other regions are searchable.</div>`;
+  }
   else if(!list.length && !unlHits.length) body=`<div class="empty">No species match “${esc(ui.q)}”.</div>`;
   else if(!list.length) body="";
   else if(sortBy==="fam"){
