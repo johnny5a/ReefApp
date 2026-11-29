@@ -265,7 +265,14 @@ function siteFreq(zone){
   return null;
 }
 /* What you logged on your earlier dives at this site: a checklist hint only, nothing is filled in. */
-let HIST=new Map();
+let HIST=new Map(), MINE_ALL=new Map();
+/* Every species you've logged anywhere in this survey's region (other surveys, imported REEF surveys included). */
+function myRegionHistory(sv){
+  const h=new Map(), reg=regionOf(sv);
+  for(const p of Object.values(state.surveys)){ if(p.example||p.id===sv.id||regionOf(p)!==reg) continue;
+    for(const k of Object.keys(p.counts||{})){ const e=h.get(k)||{n:0,date:""}; e.n++; if((p.info.date||"")>e.date) e.date=p.info.date||""; h.set(k,e); } }
+  return h;
+}
 function myHistory(sv){
   const h=new Map(), zone=sv.info.zone; h.dives=0;
   if(!/^\d{8}$/.test(zone||"")) return h;
@@ -491,6 +498,12 @@ function renderLog(main){
       ${ghToken()?`<button class="btn ghost" data-act="gh-off">Turn off automatic backup</button>`:""}
     </div>
     <input type="file" id="restoreFile" accept="application/json,.json" hidden>
+  </div>
+  <div class="card">
+    <h3>Past REEF surveys</h3>
+    <p class="hint">Add surveys you've already entered on REEF, using the CSV from each survey's page on reef.org. Their species show under “Seen here before” and “You've seen” on the Species tab, and the site's habitat and depths become its defaults.</p>
+    <div class="row"><button class="btn ghost" data-act="import-csv">Import REEF survey CSVs</button></div>
+    <input type="file" id="reefCsvFile" accept=".csv,text/csv,text/comma-separated-values" multiple hidden>
   </div>`;
 }
 
@@ -794,6 +807,7 @@ function filteredAll(sv){
       case "quick": return QUICKSET.has(s.code)||!!sv.counts[s.key];
       case "region": return SEEN.has(s.code)||!!sv.counts[s.key];
       case "mine": return HIST.has(s.key)||!!sv.counts[s.key];
+      case "you": return MINE_ALL.has(s.key)||!!sv.counts[s.key];
       case "seen": return !!sv.counts[s.key];
       case "fish": return s.kind==="fish"||s.kind==="turtle";
       case "invert": return s.kind==="invert";
@@ -824,11 +838,12 @@ function unlRow(u, sv){
 }
 function renderSpecies(main, sv, keepFocus){
   const freq=siteFreq(sv.info.zone);
-  HIST=myHistory(sv);
+  HIST=myHistory(sv); MINE_ALL=myRegionHistory(sv);
   const mineUnl=[...HIST.entries()].filter(([k])=>k.startsWith("u:")).map(([,e])=>e.u);
   const mineN=HIST.size;
   // Default list: the diver's last choice in this region; fall back when the site has no history.
-  if(!ui.filter){ const want=spPref(sv,"spList","site"); ui.filter = ["site","quick","mine","region"].includes(want) ? want : "site"; }
+  if(!ui.filter){ const want=spPref(sv,"spList","site"); ui.filter = ["site","quick","mine","region","you"].includes(want) ? want : "site"; }
+  if(ui.filter==="you" && !MINE_ALL.size) ui.filter="site";
   if(ui.filter==="region" && !SEEN.size) ui.filter="site";
   if(ui.filter==="mine" && !mineN) ui.filter="site";
   if(ui.filter==="site" && !freq) ui.filter="quick";
@@ -858,7 +873,7 @@ function renderSpecies(main, sv, keepFocus){
   if(unlHits.length) body+=`<div class="fam">Other REEF species · enter as Unlisted on REEF</div>`+unlHits.map(u=>unlRow(u,sv)).join("");
   if(ui.filter==="mine" && !ui.q.trim() && mineUnl.length) body+=`<div class="fam">Unlisted species you logged here</div>`+mineUnl.map(u=>unlRow(UNL_BY[u.sci]||{name:u.name,sci:u.sci,fam:u.fam||"",regs:[]},sv)).join("");
   const siteName=freq?(freq.own?(sv.info.siteName||"this site"):tidy(ZONES.get(freq.code)||"this area")):"";
-  const chips=[...(freq?[["site","At this site"]]:[]),...(mineN?[["mine",`Seen here before (${mineN})`]]:[]),["quick",`Common in ${R.name}`],...(SEEN.size?[["region",`Seen in ${esc(R.name)} (${SEEN.size})`]]:[]),["seen",`Seen (${Object.keys(sv.counts).length})`],["fish","Fish"],["invert","Inverts"],["algae","Algae"],["unlisted",`Unlisted (${(sv.unlisted||[]).length})`],["all",`All ${esc(R.name)}`]];
+  const chips=[...(freq?[["site","At this site"]]:[]),...(mineN?[["mine",`Seen here before (${mineN})`]]:[]),...(MINE_ALL.size?[["you",`You've seen in ${esc(R.name)} (${MINE_ALL.size})`]]:[]),["quick",`Common in ${R.name}`],...(SEEN.size?[["region",`Seen in ${esc(R.name)} (${SEEN.size})`]]:[]),["seen",`Seen (${Object.keys(sv.counts).length})`],["fish","Fish"],["invert","Inverts"],["algae","Algae"],["unlisted",`Unlisted (${(sv.unlisted||[]).length})`],["all",`All ${esc(R.name)}`]];
   const sorts=[...(freq?[["freq","Most seen here"]]:[]),["az","A–Z"],["fam","Family"]];
   const html=`
   <div class="sbar">
@@ -1106,6 +1121,7 @@ document.addEventListener("click", async e=>{
   if(act==="gh-restore"){ try{ const n=await ghRestore(); persist(); render(); toast(n===null?"No backup found on GitHub":`Restored ${n} survey${n===1?"":"s"}`); }catch(_){ toast("Couldn't reach GitHub"); } return; }
   if(act==="gh-off"){ confirmBox("Turn off automatic backup on this phone? Your backup stays in GitHub.",()=>{ try{ localStorage.removeItem(GH_KEY); }catch(_){} state.settings.gistId=""; state.settings.ghError=""; persist(true); setSync("Offline ready",true); render(); },"Turn off"); return; }
   if(act==="restore"){ $("#restoreFile").click(); return; }
+  if(act==="import-csv"){ $("#reefCsvFile").click(); return; }
   if(act==="copy-ready"){
     const ready=readySurveys(); if(!ready.length){toast("No surveys are marked ready");return;}
     const parts=[]; let skipped=0;
@@ -1181,6 +1197,60 @@ function saveFile(name, text, type){
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
   return Promise.resolve(true);
 }
+/* ---------- Import past surveys from REEF's survey CSV (data.reef.org survey page → download) ---------- */
+function csvCells(line){ const out=[]; let cur="", q=false;
+  for(let i=0;i<line.length;i++){ const c=line[i];
+    if(q){ if(c==='"'){ if(line[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=c; }
+    else if(c==='"') q=true; else if(c===','){ out.push(cur); cur=""; } else cur+=c; }
+  out.push(cur); return out.map(x=>x.trim()); }
+const unent=t=>t.replace(/&#0*39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");
+function parseReefCsv(txt){
+  const lines=unent(txt).replace(/^\uFEFF/,"").split(/\r?\n/), meta={}; let i=0;
+  for(;i<lines.length;i++){ if(/^"?ID"?,/.test(lines[i])) break; const l=csvCells(lines[i])[0]||""; const m=l.match(/^([^:]+):\s*(.*)$/); if(m) meta[m[1].trim()]=m[2].trim(); }
+  if(!meta["Form ID"]) return null;
+  const counts={}, unlisted=[], ab={"1":"S","2":"F","3":"M","4":"A"};
+  for(i++;i<lines.length;i++){ if(!lines[i].trim()) continue; const c=csvCells(lines[i]); const v=ab[c[5]]||"P";
+    if(/^\d{4}$/.test(c[0])) counts[c[0]]=v; else if(c[1]) unlisted.push({name:c[1],sci:c[3]||"",fam:c[4]||"",v}); }
+  const loc=(meta["Location"]||"").match(/^(.*?)\s*\((\w+)\s+(\d{8})\)\s*$/);
+  const dm=(meta["Date"]||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s+at\s+(\d{1,2})(?::(\d{2}))?\s*([AP]M))?/i);
+  const pad=n=>String(n).padStart(2,"0");
+  let date="", time="";
+  if(dm){ const y=dm[3].length===2?"20"+dm[3]:dm[3]; date=`${y}-${pad(dm[1])}-${pad(dm[2])}`;
+    if(dm[4]){ let h=+dm[4]%12; if(/p/i.test(dm[6])) h+=12; time=`${pad(h)}:${dm[5]||"00"}`; } }
+  const num=t=>((t||"").match(/\d+/)||[""])[0];
+  const bt=(meta["Bottom Time"]||"").match(/^(\d+):(\d{2})$/);
+  const visRaw=(meta["Visibility"]||"").replace(/[’′]/g,"'");
+  const cur=(meta["Current"]||"").toLowerCase();
+  const region=loc?loc[2]:(meta["Region"]||"").trim();
+  return {formId:meta["Form ID"], region, counts, unlisted, info:{
+    siteName:loc?loc[1]:(meta["Location"]||""), zone:loc?loc[3]:"", date, startTime:time,
+    bottomTime:bt?String(+bt[1]*60+ +bt[2]):num(meta["Bottom Time"]),
+    tempSurface:num(meta["Surface Temperature"]), tempBottom:num(meta["Bottom Temperature"]), tempUnit:"F", depthUnit:"ft",
+    avgDepth:num(meta["Average Depth"]), maxDepth:num(meta["Maximum Depth"]),
+    vis:VIS.find(v=>v.toLowerCase()===visRaw.toLowerCase())||"",
+    current:/strong/.test(cur)?"Strong":/none|no current/.test(cur)?"None":cur?"Mild":"",
+    habitat:meta["Habitat"]||"", reefType:meta["Survey Type"]||"", snorkel:false,
+    notes:`Imported from REEF survey ${meta["Form ID"]}.`}};
+}
+async function importReefCsvFiles(files){
+  let added=0, updated=0; const bad=[], other=[];
+  for(const f of files){
+    let r=null; try{ r=parseReefCsv(await f.text()); }catch(_){}
+    if(!r||!Object.keys(r.counts).length&&!r.unlisted.length){ bad.push(f.name); continue; }
+    if(!REGIONS.some(x=>x.code===r.region)){ other.push(r.region||f.name); continue; }
+    const id="reef-"+r.formId, old=state.surveys[id];
+    const when=r.info.date?new Date(r.info.date+"T"+(r.info.startTime||"12:00")).getTime():Date.now();
+    const sv={...(old||{}), id, createdAt:old?.createdAt||when, updatedAt:Date.now(), status:"entered", imported:true,
+      info:{...(old?.info||{}), ...r.info, region:r.region}, counts:r.counts, unlisted:r.unlisted};
+    if(old?.info?.nickname) sv.info.nickname=old.info.nickname;
+    state.surveys[id]=sv; if(state.deleted) delete state.deleted[id]; rememberSite(sv);
+    old?updated++:added++;
+  }
+  persist(); render();
+  const msg=[added?`Imported ${added} survey${added===1?"":"s"}`:"", updated?`updated ${updated}`:"", other.length?`skipped ${other.length} from a region that isn't switched on (${[...new Set(other)].join(", ")})`:"", bad.length?`${bad.length} file${bad.length===1?"":"s"} weren't REEF survey CSVs`:""].filter(Boolean).join(" · ");
+  toast(msg||"Nothing to import");
+}
+
 /* Merge a backup into this phone: newer copy of each survey wins; nothing here is deleted. Returns surveys added or updated. */
 function mergeBackup(data){
   let added=0;
@@ -1243,6 +1313,7 @@ window.addEventListener("online", ()=>{ if(ghToken()) autoBackup(); });
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden" && ghTimer && ghToken()){ clearTimeout(ghTimer); ghTimer=null; autoBackup(); } });
 
 document.addEventListener("change", async e=>{
+  if(e.target.id==="reefCsvFile"){ const fs=[...e.target.files]; e.target.value=""; if(fs.length) await importReefCsvFiles(fs); return; }
   if(e.target.id!=="restoreFile") return;
   const f=e.target.files[0]; if(!f) return;
   try{
