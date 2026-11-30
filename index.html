@@ -658,11 +658,18 @@ function renderDive(main, sv){
   const done={info:!INFO_KEYS.some(k=>m.has(k)), cond:!COND_KEYS.some(k=>m.has(k))};
   if(!ui.diveOpen) ui.diveOpen={info:!done.info, cond:!done.cond};
   const open=ui.diveOpen;
-  const head=(which,title)=>`<div class="row"><span class="step grow">${title}${done[which]?" · complete":""}</span>${done[which]?`<button type="button" class="btn ghost sm" data-act="dive-toggle" data-v="${which}" aria-expanded="${open[which]}">${open[which]?"Done":"Edit"}</button>`:""}</div>`;
-  const folded=which=>`<div class="sum">${esc(diveSummary(sv,which))}</div>`;
-  const infoCard = !open.info ? `<div class="card">${head("info","REEF step 1 · Survey info")}${folded("info")}${i.nickname?`<p class="hint">Nickname: ${esc(i.nickname)}</p>`:""}</div>` : `
+  // Survey info (REEF step 1) and Conditions (step 2) share one card; it folds to two summary lines once both are complete.
+  const allDone=done.info&&done.cond, isOpen=!allDone||open.info||open.cond;
+  const title=`Survey info &amp; conditions${allDone?" · complete":""}`;
+  const head=`<div class="row"><span class="step grow">${title}</span>${allDone?`<button type="button" class="btn ghost sm" data-act="dive-toggle" aria-expanded="${isOpen}">${isOpen?"Done":"Edit"}</button>`:""}</div>`;
+  const sub=(which,t)=>`<div class="row" style="margin-top:2px;border-top:1px solid var(--line);padding-top:12px"><span class="step grow" style="color:var(--muted)">${t}${done[which]?" · complete":""}</span></div>`;
+  const diveCard = !isOpen ? `<div class="card">${head}
+    <div class="sum">${esc(diveSummary(sv,"info"))}</div>
+    <div class="sum" style="margin-top:4px">${esc(diveSummary(sv,"cond"))}</div>
+    ${i.nickname?`<p class="hint">Nickname: ${esc(i.nickname)}</p>`:""}${i.notes?`<p class="hint">Notes: ${esc(i.notes.length>90?i.notes.slice(0,89)+"…":i.notes)}</p>`:""}</div>` : `
   <div class="card">
-    ${head("info","REEF step 1 · Survey info")}
+    ${head}
+    <div class="row"><span class="step grow" style="color:var(--muted)">REEF step 1 · Survey info${done.info?" · complete":""}</span></div>
     <label class="f"><span>Nickname <span class="hint">(optional, just for you; not sent to REEF)</span></span><input type="text" id="nickname" value="${esc(i.nickname||"")}" placeholder="e.g. Night dive with Sam" autocomplete="off" enterkeyhint="done"></label>
     <label class="${cls("zone")}" data-k="zone"><span>Dive site &amp; zone code</span></label>
     <button type="button" class="sitebtn" data-act="pick-site">
@@ -688,10 +695,7 @@ function renderDive(main, sv){
     ${speciesOnly(sv)?`<p class="hint">Species Only: one “Seen” button per species instead of S/F/M/A.</p>`:""}
     <label class="f"><span>Scuba or snorkel</span></label>
     ${seg("snorkel",["Scuba","Snorkel"], i.snorkel?"Snorkel":"Scuba")}
-  </div>`;
-  const condCard = !open.cond ? `<div class="card">${head("cond","REEF step 2 · Conditions")}${folded("cond")}${i.notes?`<p class="hint">Notes: ${esc(i.notes.length>90?i.notes.slice(0,89)+"…":i.notes)}</p>`:""}</div>` : `
-  <div class="card">
-    ${head("cond","REEF step 2 · Conditions")}
+    ${sub("cond","REEF step 2 · Conditions")}
     <div class="grid2">
       <label class="${cls("bottomTime")}" data-k="bottomTime"><span>Bottom time (min searching)</span><input type="number" inputmode="numeric" id="bottomTime" min="1" max="600" value="${esc(i.bottomTime)}"></label>
       <label class="f"><span>Temperature unit</span>${seg("tempUnit",["F","C"], i.tempUnit)}</label>
@@ -708,11 +712,10 @@ function renderDive(main, sv){
   </div>`;
   main.innerHTML=`
   ${sv.prefill?.fields?.length?`<p class="hint" style="background:var(--soft);padding:8px 10px;border-radius:8px">Filled in from your dive here on ${fmtDate(sv.prefill.from)}: ${sv.prefill.fields.map(k=>FIELD_NAMES[k]).join(", ")}. Change anything that's different.</p>`:""}
-  ${infoCard}
-  ${condCard}
+  ${diveCard}
   <button class="btn" data-tab-go="species">Next: species</button>`;
   // If location is already allowed, look up nearby sites without being asked (no permission prompt out of the blue).
-  if(!i.zone && open.info && !ui.here && !ui.locTried && navigator.permissions?.query){
+  if(!i.zone && isOpen && !ui.here && !ui.locTried && navigator.permissions?.query){
     ui.locTried=true;
     navigator.permissions.query({name:"geolocation"}).then(p=>{ if(p.state==="granted"){ ui.locTried=false; locateHere(false); } }).catch(()=>{});
   }
@@ -1203,7 +1206,7 @@ document.addEventListener("click", async e=>{
     return;
   }
   const act=t.dataset.act; if(!act) return;
-  if(act==="dive-toggle"){ ui.diveOpen[t.dataset.v]=!ui.diveOpen[t.dataset.v]; render(); return; }
+  if(act==="dive-toggle"){ const o=ui.diveOpen.info||ui.diveOpen.cond; ui.diveOpen={info:!o, cond:!o}; render(); return; }
   if(act==="suggest-site"){ locateHere(true); return; }
   if(act==="new-site"){ makeNewSite(sv, ui.here); render(); if(!ui.here) nsLocate(sv, false); $("#siteName")?.focus(); return; }
   if(act==="new-site-named"){ const name=(ui.siteQ||"").trim(); makeNewSite(sv, ui.here, name); ui.tab="dive"; ui.siteQ=""; ui.siteArea=""; render(); $("#main").scrollTop=0; if(!ui.here) nsLocate(sv, false); toast("New site · "+name); return; }
