@@ -131,6 +131,8 @@ textarea{min-height:70px}
 .nearbar{display:flex;align-items:center;gap:8px;margin:4px 0 8px;flex-wrap:wrap}
 .nearbar>.btn{min-height:38px;padding:6px 12px;white-space:nowrap}
 .nearbar .sortseg button{padding:6px 9px}
+.nsbox{margin:10px 0;padding:10px 12px;border:1px dashed var(--accent);border-radius:10px;background:var(--soft)}
+.nsbox .linkbtn{display:block}
 .mappick{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .mappick .grow{flex:1;min-width:0}
 .mappick .nm{font-weight:700}
@@ -356,6 +358,7 @@ function dLabel(i,key){ const ft=depthFt(i,key); if(ft==null) return ""; return 
 function roundHour(t){ if(!t) return ""; let [h,m]=t.split(":").map(Number); if(m>=30) h=(h+1)%24; const ap=h<12?"AM":"PM"; const h12=h%12||12; return `${h12}:00 ${ap}`; }
 function fmtDate(d){ if(!d) return ""; const [y,m,dd]=d.split("-"); return `${m}/${dd}/${y}`; }
 function seenCount(sv){ return Object.keys(sv.counts).length + (sv.unlisted||[]).length; }
+const labelFor=(k,sv)=>k==="zone"&&sv.info.newSite?"Zone code (new site: add it when REEF replies)":LABELS[k];
 function missing(sv){
   const i=sv.info, m=[];
   if(!state.settings.memberNo) m.push("memberNo");
@@ -422,6 +425,7 @@ function carryOver(to, from, {overwrite=false}={}){
 }
 function nextDiveFrom(prev){
   const s=blankIn(regionOf(prev)); s.info.siteName=prev.info.siteName; s.info.zone=prev.info.zone;
+  if(prev.info.newSite) s.info.newSite={...prev.info.newSite};
   carryOver(s, prev); return s;
 }
 
@@ -444,6 +448,21 @@ function saveDiverField(el){
   el.closest("label")?.classList.toggle("missing",!v);
 }
 
+/* New sites still waiting for REEF's zone code: email REEF, then type the code once when it arrives. */
+function newSitesCard(){
+  const pend=pendingNewSites(); if(!pend.length) return "";
+  const multi=new Set(pend.map(e=>e.region)).size>1;
+  return `<div class="card" style="border-color:var(--accent)">
+    <h2>New sites waiting for REEF's code</h2>
+    <p class="hint">REEF needs a zone code before these surveys can be entered. When REEF emails it back, type it here; it fills in every survey at that site.</p>
+    ${pend.map(e=>`<div class="nsbox">
+      <div><b>${esc(e.name||"Unnamed new site")}</b> <span class="hint">· ${e.surveys.length} survey${e.surveys.length===1?"":"s"}${multi?" · "+esc(REGIONS.find(r=>r.code===e.region)?.name||e.region):""}${hasLL(e.ns)?"":" · no location yet"}</span></div>
+      <p class="hint">${e.ns.requested?`Requested ${new Date(e.ns.requested).toLocaleDateString()}.`:`Not requested yet.`} ${!e.name||!hasLL(e.ns)?`<button type="button" class="linkbtn" data-open="${e.surveys[0].id}" style="display:inline;padding:0">Add the ${!e.name?"name":"location"}</button>`:""}</p>
+      <div class="row"><a class="btn sm${e.ns.requested?" ghost":""}" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(newSiteMail(e.ns.id))}" data-nsmail="${e.ns.id}">${e.ns.requested?"Email again":"Email REEF"}</a>
+        <input type="text" class="grow" data-nscode="${e.ns.id}" inputmode="numeric" maxlength="8" placeholder="Zone code from REEF" aria-label="Zone code from REEF for ${esc(e.name)}" autocomplete="off" style="flex:1;width:auto;min-width:0"></div>
+    </div>`).join("")}
+  </div>`;
+}
 function renderLog(main){
   const list=Object.values(state.surveys).sort((a,b)=>(b.info.date||"").localeCompare(a.info.date||"")||b.createdAt-a.createdAt);
   const counts={draft:0,ready:0,entered:0}; list.forEach(s=>counts[s.status]++);
@@ -464,11 +483,12 @@ function renderLog(main){
       ${(()=>{const last=Object.values(state.surveys).filter(x=>!x.example&&x.info.siteName).sort((a,b)=>b.createdAt-a.createdAt)[0]; return last?`<button class="btn ghost" data-act="repeat" title="New survey with the same site and conditions, empty species list">Next dive at ${esc(last.info.siteName.length>22?last.info.siteName.slice(0,21)+"…":last.info.siteName)}</button>`:"";})()}
     </div>
   </div>
+  ${newSitesCard()}
   ${list.map(s=>`
   <div class="card svy" data-open="${s.id}" role="button" tabindex="0" aria-label="Open survey ${esc(s.info.nickname||s.info.siteName)}">
     <div>
       <div class="t">${esc(s.info.nickname||s.info.siteName||"Untitled site")}</div>
-      <div class="m">${s.info.nickname&&s.info.siteName?esc(s.info.siteName)+" · ":""}${fmtDate(s.info.date)}${s.info.startTime?" · "+roundHour(s.info.startTime):""} · ${seenCount(s)} species${s.info.zone?" · zone "+esc(s.info.zone):""}</div>
+      <div class="m">${s.info.nickname&&s.info.siteName?esc(s.info.siteName)+" · ":""}${fmtDate(s.info.date)}${s.info.startTime?" · "+roundHour(s.info.startTime):""} · ${seenCount(s)} species${s.info.zone?" · zone "+esc(s.info.zone):s.info.newSite?" · new site, waiting for REEF's code":""}</div>
     </div>
     <div class="row" style="justify-content:flex-end">
       ${s.example?`<span class="badge ex">Example</span>`:""}${REGIONS.length>1&&regionOf(s)!==REGIONS[0].code?`<span class="badge draft">${esc(REGION_NAMES[regionOf(s)]||regionOf(s))}</span>`:""}
@@ -531,8 +551,8 @@ function nearSugHtml(){
   if(ui.locating) return `<p class="hint">Finding sites near you…</p>`;
   if(!ui.here) return navigator.geolocation ? `<button type="button" class="btn ghost sm" data-act="suggest-site">Suggest sites near me</button>` : "";
   const sug=suggestSites();
-  if(!sug.length) return `<p class="hint">No REEF sites with a location within ${fmtDist(SUGGEST_KM)} of you. Use the search above.</p>`;
-  return `<div class="row"><span class="hint">Near you:</span>${sug.map(({s,d})=>`<button type="button" class="btn ghost sm" data-site="${s.code}">${esc(s.name.length>26?s.name.slice(0,25)+"…":s.name)} · ${fmtDist(d)}</button>`).join("")}</div>`;
+  if(!sug.length) return `<div class="row"><span class="hint grow">No REEF sites with a location within ${fmtDist(SUGGEST_KM)} of you. Search above, or:</span><button type="button" class="btn ghost sm" data-act="new-site">New site here</button></div>`;
+  return `<div class="row"><span class="hint">Near you:</span>${sug.map(({s,d})=>`<button type="button" class="btn ghost sm" data-site="${s.code}">${esc(s.name.length>26?s.name.slice(0,25)+"…":s.name)} · ${fmtDist(d)}</button>`).join("")}<button type="button" class="btn ghost sm" data-act="new-site" title="A site that isn't on REEF's list">New site here</button></div>`;
 }
 function locateHere(asked){
   if(!navigator.geolocation||ui.locating) return;
@@ -541,6 +561,96 @@ function locateHere(asked){
   navigator.geolocation.getCurrentPosition(pos=>{ ui.locating=false; ui.here=[pos.coords.latitude,pos.coords.longitude]; ui.hereAt=Date.now(); paint(); },
     err=>{ ui.locating=false; paint(); if(asked) toast(err.code===1?"Location permission was declined":"Couldn't get your location"); },
     {enableHighAccuracy:true, timeout:15000, maximumAge:120000});
+}
+/* ---------- New dive sites (not on REEF's zone code list yet) ----------
+   REEF assigns codes by email (zonecode@REEF.org: site name, general location, ideally lat/lon, nearby landmarks).
+   A survey at such a site gets info.newSite = {id, created, lat, lon, area, areaName, notes, requested}; the name stays in
+   info.siteName. Every survey at the same new site shares the id, so the location, notes and (when REEF replies)
+   the zone code are entered once for all of them. Nothing lives outside the surveys, so backups carry it. */
+const newSiteZone=(zone,region)=>Object.values(state.surveys).some(x=>x.info.newSite&&x.info.zone===zone&&regionOf(x)===region);
+function nsSurveys(id){ return Object.values(state.surveys).filter(s=>s.info.newSite?.id===id); }
+function pendingNewSites(region){
+  const by={};
+  for(const s of Object.values(state.surveys)){
+    const n=s.info.newSite; if(!n||s.info.zone||(region&&regionOf(s)!==region)) continue;
+    const e=by[n.id]=by[n.id]||{ns:n,name:"",region:regionOf(s),surveys:[],t:0};
+    e.surveys.push(s); if(s.info.siteName && (s.updatedAt||0)>=e.t){ e.name=s.info.siteName; e.t=s.updatedAt||0; e.ns=n; }
+  }
+  return Object.values(by).sort((a,b)=>(b.ns.created||0)-(a.ns.created||0));
+}
+function updateNewSite(id, patch){ const now=Date.now(); for(const s of nsSurveys(id)){ Object.assign(s.info.newSite, patch); s.updatedAt=now; } persist(); }
+const hasLL = ns => ns && ns.lat!=null && ns.lat!=="" && ns.lon!=null && ns.lon!=="";
+function nearestSite(ll){ let best=null; for(const s of SITE_LIST){ const c=COORDS.get(s.code); if(!c) continue; const d=distKm(ll,c); if(!best||d<best.d) best={s,d}; } return best; }
+/* Location fields for a spot: rounded lat/lon plus the REEF area it most likely falls in (the area of the nearest coded site). */
+function llPatch(ll){
+  const n=nearestSite(ll), ok=n && n.d<=50;
+  return {lat:Math.round(ll[0]*1e5)/1e5, lon:Math.round(ll[1]*1e5)/1e5, area:ok?parentOf(n.s.code):"", areaName:ok?n.s.area:""};
+}
+function parseCoord(s){ const neg=/^\s*-/.test(s)||/[SW]/i.test(s), n=(s.match(/\d+(?:\.\d+)?/g)||[]).map(Number); if(!n.length||n.length>3) return NaN; const v=n[0]+(n[1]||0)/60+(n[2]||0)/3600; return neg?-v:v; }
+/* Accepts "33.3483, -118.3242", "33 20.898 N, 118 19.452 W" and the like. */
+function parseLL(t){
+  t=String(t||"").trim(); if(!t) return null;
+  let a,b; const c=t.indexOf(",");
+  if(c>0){ a=t.slice(0,c); b=t.slice(c+1); }
+  else { const m=t.match(/^(.*?[NS])\s*(.+)$/i); if(m){ a=m[1]; b=m[2]; } else { const p=t.split(/\s+/); if(p.length!==2) return null; [a,b]=p; } }
+  const lat=parseCoord(a), lon=parseCoord(b);
+  return Math.abs(lat)<=90 && Math.abs(lon)<=180 ? [lat,lon] : null;
+}
+function ddm(v,pos,neg){ const a=Math.abs(+v), d=Math.floor(a), m=(a-d)*60; return `${d}° ${m.toFixed(3)}' ${+v<0?neg:pos}`; }
+const llDDM = ns => `${ddm(ns.lat,"N","S")}, ${ddm(ns.lon,"E","W")}`;
+function makeNewSite(sv, ll, name){
+  const ns={id:"n"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), created:Date.now(), lat:"", lon:"", area:"", areaName:"", notes:"", requested:0};
+  if(ll) Object.assign(ns, llPatch(ll));
+  if(SITE_BY_CODE[sv.info.zone]) sv.info.siteName="";   // it was a REEF site; a new one needs its own name
+  if(name!=null) sv.info.siteName=name;
+  sv.info.zone=""; sv.info.newSite=ns; delete sv.prefill;
+  ui.diveOpen={info:true, cond:ui.diveOpen?.cond??true};
+  touch(sv);
+}
+/* Another dive at a new site you already marked: shares its id (and code, once REEF has sent one). */
+function chooseNewSite(id){
+  const sv=cur(); if(!sv) return;
+  const src=nsSurveys(id).filter(s=>s.id!==sv.id).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0]; if(!src) return;
+  sv.info.newSite={...src.info.newSite}; sv.info.siteName=src.info.siteName; sv.info.zone=src.info.zone||"";
+  delete sv.prefill; carryOver(sv, src); if(sv.info.zone) rememberSite(sv); touch(sv);
+  ui.filter=null; ui.tab="dive"; ui.siteQ=""; ui.siteArea=""; ui.mapSel=null; ui.mapNew=null; render(); $("#main").scrollTop=0; toast(src.info.siteName+" · new site");
+}
+function applyNewSiteCode(id, code){
+  const list=nsSurveys(id), now=Date.now();
+  for(const s of list){ s.info.zone=code; s.info.newSite.code=code||undefined; s.updatedAt=now; if(code) rememberSite(s); }
+  persist(); return list.length;
+}
+function newSiteMail(id){
+  const list=nsSurveys(id); if(!list.length) return "";
+  const s0=list.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0], ns=s0.info.newSite, name=s0.info.siteName||"(no name yet)";
+  const reg=REGIONS.find(r=>r.code===regionOf(s0));
+  const dates=[...new Set(list.map(s=>fmtDate(s.info.date)).filter(Boolean))].sort();
+  const L=["Hello,","",`I surveyed a dive site that isn't on REEF's Geographic Zone Code list. Could you assign it a zone code?`,"",
+    `Site name: ${name}`,
+    `Region: ${reg?.long||regionOf(s0)}`,
+    hasLL(ns)?`Location: ${llDDM(ns)} (decimal ${ns.lat}, ${ns.lon})`:`Location: (see landmarks below)`,
+    ns.area?`Likely zone code area: ${ns.area}${ns.areaName?" ("+ns.areaName+")":""}`:"",
+    ns.notes?`Landmarks / how to find it: ${ns.notes}`:"",
+    `Surveyed: ${dates.join(", ")}${list[0].info.snorkel?" (snorkel)":""}`,"",
+    `REEF member #: ${state.settings.memberNo||""}`, `Name: ${state.settings.lastName||""}`,"","Thank you!"].filter((x,i,a)=>x!==""||a[i-1]!=="");
+  return `mailto:zonecode@REEF.org?subject=${encodeURIComponent("New dive site zone code request: "+name)}&body=${encodeURIComponent(L.join("\n"))}`;
+}
+function newSiteHtml(sv){
+  const i=sv.info, ns=i.newSite, has=hasLL(ns), n=nsSurveys(ns.id).length;
+  const near=has&&nearestSite([+ns.lat,+ns.lon]);
+  return `<div class="nsbox">
+    <p class="hint"><b>New dive site for REEF.</b> ${i.zone?`REEF's zone code is in, so this survey can go to REEF.`:`REEF assigns a zone code by email. Keep logging dives here; add the code when REEF replies and the survey can be marked ready.`}</p>
+    <label class="f" data-k="siteName"><span>Site name</span><input type="text" id="siteName" value="${esc(i.siteName)}" placeholder="What divers call it" autocomplete="off" enterkeyhint="done"></label>
+    <label class="f"><span>Location (latitude, longitude)</span><span class="row" style="flex-wrap:nowrap"><input type="text" id="nsLoc" value="${has?esc(ns.lat+", "+ns.lon):""}" placeholder="33.3483, -118.3242" autocomplete="off" style="flex:1;width:auto;min-width:0"><button type="button" class="btn ghost" data-act="ns-locate">Here</button></span></label>
+    <p class="hint" id="nsLocHint">${has?`${esc(llDDM(ns))}${ns.areaName?` · REEF area ${esc(ns.areaName)} (${esc(ns.area)})`:""}`:`Tap Here at the site, tap the spot on the site map, or paste coordinates.`}</p>
+    ${near&&near.d<1?`<p class="hint" style="color:var(--warn)">${esc(near.s.name)} (${near.s.code}) is a REEF site ${fmtDist(near.d)} away. Same place? <button type="button" class="linkbtn" data-site="${near.s.code}">Use it instead</button></p>`:""}
+    <label class="f"><span>Landmarks / how to find it <span class="hint">(goes to REEF with the request)</span></span><textarea id="nsNotes" placeholder="e.g. north side of the breakwater, mooring buoy, nearest beach">${esc(ns.notes||"")}</textarea></label>
+    ${!i.zone?`<div class="row"><a class="btn${ns.requested?" ghost":""}" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(newSiteMail(ns.id))}" data-nsmail="${ns.id}">${ns.requested?"Email REEF again":"Email REEF for a zone code"}</a></div>
+    <p class="hint">${ns.requested?`Requested ${new Date(ns.requested).toLocaleDateString()}. `:""}Opens your mail app with the site details, addressed to zonecode@REEF.org.</p>`:""}
+    <label class="${i.zone?"f":"f missing"}" data-k="zone"><span>Zone code from REEF</span><input type="text" data-nscode="${ns.id}" inputmode="numeric" maxlength="8" value="${esc(i.zone)}" placeholder="8 digits, when REEF replies" autocomplete="off"></label>
+    ${n>1?`<p class="hint">${n} surveys are at this new site; the location, notes and code are shared by all of them.</p>`:""}
+    <button type="button" class="linkbtn" data-act="ns-cancel" style="color:var(--muted)">Not a new site</button>
+  </div>`;
 }
 function renderDive(main, sv){
   const i=sv.info, m=new Set(missing(sv));
@@ -556,17 +666,19 @@ function renderDive(main, sv){
     <label class="f"><span>Nickname <span class="hint">(optional, just for you; not sent to REEF)</span></span><input type="text" id="nickname" value="${esc(i.nickname||"")}" placeholder="e.g. Night dive with Sam" autocomplete="off" enterkeyhint="done"></label>
     <label class="${cls("zone")}" data-k="zone"><span>Dive site &amp; zone code</span></label>
     <button type="button" class="sitebtn" data-act="pick-site">
-      <span class="grow">${i.zone||i.siteName?`<span class="nm">${esc(i.siteName||"Unnamed site")}</span><br><span class="ar">${esc(SITE_BY_CODE[i.zone]?.area||(i.zone?`Code not in REEF's ${R.name} list`:"No zone code yet"))}</span>`:`<span class="nm">Choose your dive site</span><br><span class="ar">Search ${SITE_LIST.length.toLocaleString()} ${esc(R.name)} sites by name or area</span>`}</span>
+      <span class="grow">${i.zone||i.siteName||i.newSite?`<span class="nm">${esc(i.siteName||(i.newSite?"New site (add a name)":"Unnamed site"))}</span><br><span class="ar">${esc(i.newSite?(i.zone?"New site · zone code from REEF":(i.newSite.requested?"New site · code requested from REEF":"New site · needs a code from REEF")):SITE_BY_CODE[i.zone]?.area||(i.zone?`Code not in REEF's ${R.name} list`:"No zone code yet"))}</span>`:`<span class="nm">Choose your dive site</span><br><span class="ar">Search ${SITE_LIST.length.toLocaleString()} ${esc(R.name)} sites by name or area</span>`}</span>
       <span class="cd">${esc(i.zone||"")}</span>
     </button>
-    ${!i.zone?`<div id="nearSug">${nearSugHtml()}</div>`:""}
-    <details ${i.zone&&!SITE_BY_CODE[i.zone]?"open":""}><summary class="hint" style="cursor:pointer">Site not listed? Type it in</summary>
-      <div class="grid2" style="margin-top:8px">
+    ${!i.zone&&!i.newSite?`<div id="nearSug">${nearSugHtml()}</div>`:""}
+    ${i.newSite?newSiteHtml(sv):`<details ${i.zone&&!SITE_BY_CODE[i.zone]?"open":""}><summary class="hint" style="cursor:pointer">Site not on REEF's list?</summary>
+      <p class="hint" style="margin-top:8px"><b>A site REEF doesn't have yet:</b> mark it as new. The app keeps its location and notes, writes the email asking REEF for a zone code, and fills the code into every survey there when it arrives.</p>
+      <button type="button" class="btn ghost" data-act="new-site">Mark as a new dive site</button>
+      <p class="hint" style="margin-top:10px"><b>Already have the code?</b> Type it in:</p>
+      <div class="grid2">
         <label class="f"><span>Site name</span><input type="text" id="siteName" value="${esc(i.siteName)}" autocomplete="off"></label>
         <label class="f"><span>Zone code (8 digits)</span><input type="text" id="zone" inputmode="numeric" maxlength="8" value="${esc(i.zone)}"></label>
       </div>
-      <p class="hint">New sites need a code from REEF: email zonecode@REEF.org with the site name and location.</p>
-    </details>
+    </details>`}
     <div class="grid2">
       <label class="${cls("date")}" data-k="date"><span>Date</span><input type="date" id="date" value="${esc(i.date)}"></label>
       <label class="${cls("startTime")}" data-k="startTime"><span id="lbl-startTime">Start time ${i.startTime?"→ "+roundHour(i.startTime):""}</span><span class="row"><input type="time" id="startTime" value="${esc(i.startTime)}" style="flex:1;width:auto"><button type="button" class="btn ghost" data-act="now-time">Now</button></span></label>
@@ -627,7 +739,7 @@ function renderSitePicker(main, sv){
     <div id="sitemap" class="sitemap" aria-label="Map of REEF dive sites"></div>
     <p class="hint" id="mapNote"></p>
     <div id="nearList">${ui.near?nearListHtml():""}</div>
-    <p class="hint">Dots are REEF sites with a location (${COORDS.size.toLocaleString()} of ${SITE_LIST.length.toLocaleString()}); darker dots have 5+ REEF surveys. Tap a dot, then “Use this site” above the map. Map © OpenStreetMap contributors.</p>`;
+    <p class="hint">Dots are REEF sites with a location (${COORDS.size.toLocaleString()} of ${SITE_LIST.length.toLocaleString()}); darker dots have 5+ REEF surveys. Tap a dot, then “Use this site” above the map; tap open water to mark a new site there. Map © OpenStreetMap contributors.</p>`;
     showSiteMap(sv);
     return;
   }
@@ -646,9 +758,13 @@ function renderSitePicker(main, sv){
     const hits=siteMatches(q);
     body = hits.length? `<p class="hint">${hits.length} site${hits.length===1?"":"s"}${hits.length>80?" · showing the first 80, keep typing to narrow":""}</p><div class="sres">${hits.slice(0,80).map(row).join("")}</div>`
       : `<div class="empty">No ${esc(R.name)} site matches “${esc(ui.siteQ)}”. Try another word, or browse by area below.</div>`;
+    body += `<div class="row" style="margin-top:8px"><span class="hint grow">Not on REEF's list?</span><button type="button" class="btn ghost sm" data-act="new-site-named">Mark “${esc(ui.siteQ.trim().length>24?ui.siteQ.trim().slice(0,23)+"…":ui.siteQ.trim())}” as a new site</button></div>`;
   }
   if(!q){
-    const recent=(state.settings.sites||[]).map(s=>SITE_BY_CODE[s.zone]).filter(Boolean).slice(-8).reverse();
+    // Your sites, including new ones REEF has coded since the last list download
+    const recent=(state.settings.sites||[]).map(s=>SITE_BY_CODE[s.zone]||(newSiteZone(s.zone,regionOf(sv))?{code:s.zone,name:s.name,area:"Your new site"}:null)).filter(Boolean).slice(-8).reverse();
+    const pend=pendingNewSites(regionOf(sv)).filter(e=>!e.surveys.some(x=>x.id===sv.id));
+    if(pend.length && !area) body+=`<h3>Your new sites (waiting for REEF's code)</h3><div class="sres">${pend.map(e=>`<button type="button" data-newsite="${e.ns.id}"><span class="nm">${esc(e.name||"Unnamed new site")}</span><span class="ar">${e.surveys.length} survey${e.surveys.length===1?"":"s"}${e.ns.areaName?" · "+esc(e.ns.areaName):""}</span><span class="cd">new</span></button>`).join("")}</div>`;
     if(recent.length && !area) body+=`<h3>Your sites</h3><div class="sres">${recent.map(row).join("")}</div>`;
     // browse
     const base=area||R.root;
@@ -694,22 +810,26 @@ function distKm(a,b){ const r=Math.PI/180, x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])/
 const PICK_PX = 30;
 function mapPickHtml(){
   const s=ui.mapSel && SITE_BY_CODE[ui.mapSel];
-  if(!s) return `<span class="hint">Tap a dot on the map to pick a site.</span>`;
+  if(!s && ui.mapNew){ const n=nearestSite(ui.mapNew);
+    return `<span class="grow"><span class="nm">No REEF site at this spot</span><br><span class="hint">${ui.mapNew.map(v=>v.toFixed(4)).join(", ")}${n?` · closest REEF site ${esc(n.s.name)}, ${fmtDist(n.d)}`:""}</span></span><button type="button" class="btn" data-act="new-site-map">New site here</button>`; }
+  if(!s) return `<span class="hint">Tap a dot on the map to pick a site, or tap the spot of a site REEF doesn't have yet.</span>`;
   const f=FREQ.get(s.code);
   return `<span class="grow"><span class="nm">${esc(s.name)}</span><br><span class="hint">${esc(s.area)} · ${s.code}${f?` · ${f.n.toLocaleString()} REEF surveys`:""}${COORDS.get(s.code)?.[2]?` · <span style="color:var(--warn)">approximate spot</span>`:""}</span></span><button type="button" class="btn" data-site="${s.code}">Use this site</button>`;
 }
-function selectMapSite(code){
-  ui.mapSel=code||null;
+function selectMapSite(code, newLL){
+  ui.mapSel=code||null; ui.mapNew=code?null:(newLL||null);
   const bar=document.getElementById("mapPick"); if(bar) bar.innerHTML=mapPickHtml();
   if(!siteMap) return;
   if(siteMap._sel){ siteMap._sel.remove(); siteMap._sel=null; }
+  if(ui.mapNew) siteMap._sel=L.circleMarker(ui.mapNew,{radius:9,weight:3,color:"#e8590c",fillColor:"#e8590c",fillOpacity:.35,dashArray:"3 3",interactive:false}).addTo(siteMap);
   const ll=code && COORDS.get(code);
   if(ll) siteMap._sel=L.circleMarker([ll[0],ll[1]],{radius:13,weight:4,color:"#e8590c",fill:false,interactive:false}).addTo(siteMap);
 }
-function pickNearest(pt){
+function pickNearest(pt, ll){
   let best=null, bd=PICK_PX*PICK_PX;
   for(const s of siteMap._sites||[]){ const ll=COORDS.get(s.code), p=siteMap.latLngToContainerPoint([ll[0],ll[1]]), d=(p.x-pt.x)**2+(p.y-pt.y)**2; if(d<=bd){ bd=d; best=s; } }
   if(best) selectMapSite(best.code);
+  else if(ll) selectMapSite(null, [ll.lat, ll.lng]);   // empty water: offer it as a new site
 }
 /* ---------- Near me: filter sites to a distance from where you are ----------
    Miles by default, km if you log depths in meters. The radius is remembered. */
@@ -755,7 +875,7 @@ function drawSiteDots(fit){
     L.circleMarker([ll[0],ll[1]],{renderer:siteMap._dotRenderer, interactive:false, radius:busy?7:5, weight:approx?2:1, color:approx?acc:"#fff", fillColor:acc, fillOpacity:approx?.1:(busy?.95:.45)}).addTo(siteLayer);
   }
   siteMap._sites=sites;
-  selectMapSite(ui.mapSel && sites.some(x=>x.code===ui.mapSel) ? ui.mapSel : null);
+  selectMapSite(ui.mapSel && sites.some(x=>x.code===ui.mapSel) ? ui.mapSel : null, ui.mapNew);
   const note=document.getElementById("mapNote");
   if(note) note.textContent = (sites.length?`${sites.length.toLocaleString()} site${sites.length===1?"":"s"} shown`:"No mapped sites match")+(navigator.onLine?"":" · map background needs signal");
   if(siteMap._nearCircle){ siteMap._nearCircle.remove(); siteMap._nearCircle=null; }
@@ -769,7 +889,7 @@ function drawSiteDots(fit){
     if(note) note.textContent = sites.length?`${sites.length.toLocaleString()} site${sites.length===1?"":"s"} within ${nearRadius()} ${distUnit()}`:`No sites within ${nearRadius()} ${distUnit()}`;
   } else if(fit && sites.length){ const b=L.latLngBounds(sites.map(s=>COORDS.get(s.code).slice(0,2))); siteMap.fitBounds(b.pad(0.15),{maxZoom:13}); }
 }
-function chooseSite(code){ const sv=cur(); if(!sv) return; const s=SITE_BY_CODE[code]||{code:code,name:(state.settings.sites||[]).find(x=>x.zone===code)?.name||""}; sv.info.zone=s.code; sv.info.siteName=s.name; delete sv.prefill; carryOver(sv, lastSurveyAt(s.code, sv.id)); rememberSite(sv); touch(sv); ui.filter=null; ui.tab="dive"; ui.siteQ=""; ui.siteArea=""; ui.mapSel=null; render(); $("#main").scrollTop=0; toast(s.name+" · "+s.code); }
+function chooseSite(code){ const sv=cur(); if(!sv) return; const s=SITE_BY_CODE[code]||{code:code,name:(state.settings.sites||[]).find(x=>x.zone===code)?.name||""}; sv.info.zone=s.code; sv.info.siteName=s.name; delete sv.info.newSite; delete sv.prefill; carryOver(sv, lastSurveyAt(s.code, sv.id)); rememberSite(sv); touch(sv); ui.filter=null; ui.tab="dive"; ui.siteQ=""; ui.siteArea=""; ui.mapSel=null; ui.mapNew=null; render(); $("#main").scrollTop=0; toast(s.name+" · "+s.code); }
 async function showSiteMap(sv){
   const el=document.getElementById("sitemap"); if(!el) return;
   try{ await loadLeaflet(); }catch(_){ el.innerHTML=`<div class="empty">The map needs signal the first time it opens. Switch to List to pick a site offline.</div>`; return; }
@@ -779,7 +899,7 @@ async function showSiteMap(sv){
   siteMap._dotRenderer=L.canvas({padding:0.5});
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18, crossOrigin:true, attribution:"© OpenStreetMap contributors"}).addTo(siteMap);
   siteLayer=L.layerGroup().addTo(siteMap);
-  siteMap.on("click", ev=>pickNearest(ev.containerPoint));
+  siteMap.on("click", ev=>pickNearest(ev.containerPoint, ev.latlng));
   if(!ui.mapSel && sv?.info?.zone && COORDS.has(sv.info.zone)) ui.mapSel=sv.info.zone;
   const here=sv?.info?.zone && COORDS.get(sv.info.zone)?.slice(0,2);
   if(here && !ui.siteQ && !ui.near){ drawSiteDots(false); siteMap.setView(here,13); }
@@ -915,6 +1035,7 @@ function summaryText(sv){
   L.push(`Date: ${fmtDate(i.date)}`);
   L.push(`Start time: ${roundHour(i.startTime)} (${i.startTime||"—"})`);
   L.push(`Zone code: ${i.zone||"—"}  Site: ${i.siteName||"—"}`);
+  if(i.newSite) L.push(`New site${i.zone?" (code from REEF)":" (waiting for REEF's code)"}: ${hasLL(i.newSite)?llDDM(i.newSite)+" · "+i.newSite.lat+", "+i.newSite.lon:"no location"}${i.newSite.notes?" · "+i.newSite.notes:""}`);
   L.push(``,`STEP 2 · CONDITIONS`);
   L.push(`Water temp: bottom ${i.tempBottom||"—"} / surface ${i.tempSurface||"—"} °${i.tempUnit}`);
   L.push(`Bottom time: ${i.bottomTime||"—"} min`);
@@ -935,7 +1056,8 @@ function autofillJSON(sv, pack){
   const i=sv.info, BYKEY=pack.byKey;   // this survey's region, not whichever one is on screen
   return JSON.stringify({app:"REEF Dive Survey",region:pack.meta.region,memberNo:state.settings.memberNo,lastName:state.settings.lastName,
     surveyType:reefType(sv),scubaOrSnorkel:i.snorkel?"Snorkel":"Scuba",date:i.date,startTime:i.startTime,startHourRounded:roundHour(i.startTime),
-    zoneCode:i.zone,siteName:i.siteName,bottomTimeMin:+i.bottomTime||null,tempBottom:i.tempBottom,tempSurface:i.tempSurface,tempUnit:i.tempUnit,
+    zoneCode:i.zone,siteName:i.siteName,
+    ...(i.newSite?{newSite:{lat:i.newSite.lat,lon:i.newSite.lon,likelyArea:i.newSite.area,landmarks:i.newSite.notes,requestedFromReef:i.newSite.requested?new Date(i.newSite.requested).toISOString().slice(0,10):""}}:{}),bottomTimeMin:+i.bottomTime||null,tempBottom:i.tempBottom,tempSurface:i.tempSurface,tempUnit:i.tempUnit,
     visibility:i.vis,depthUnitEntered:dUnit(i),avgDepthEntered:i.snorkel?"Snorkel":i.avgDepth,maxDepthEntered:i.maxDepth,avgDepthFt:i.snorkel?"Snorkel":(depthFt(i,"avgDepth")==null?"":Math.round(depthFt(i,"avgDepth"))),avgDepthRange:i.snorkel?"Snorkel":dRange(i,"avgDepth"),maxDepthFt:depthFt(i,"maxDepth")==null?"":Math.round(depthFt(i,"maxDepth")),maxDepthRange:dRange(i,"maxDepth"),
     current:i.current,habitat:i.habitat,
     species:Object.entries(sv.counts).map(([k,v])=>({code:BYKEY[k]?.code||"",name:BYKEY[k]?.name||k,scientific:BYKEY[k]?.sci||"",abundance:v})),
@@ -948,7 +1070,7 @@ function renderReview(main, sv){
   main.innerHTML=`
   <div class="card">
     <div class="row"><h2 class="grow">Check &amp; submit</h2><span class="badge ${sv.status}">${sv.status==="draft"?"In progress":sv.status==="ready"?"Ready":"Entered"}</span></div>
-    ${m.length?`<p class="hint" style="color:var(--warn)"><b>Still needed</b> (tap to fill in): ${m.map(k=>`<button type="button" class="linkbtn" data-goto="${k}">${LABELS[k]}</button>`).join(" · ")}</p>`:`<p class="hint" style="color:var(--ok)"><b>Complete.</b> Everything REEF asks for is filled in.</p>`}
+    ${m.length?`<p class="hint" style="color:var(--warn)"><b>Still needed</b> (tap to fill in): ${m.map(k=>`<button type="button" class="linkbtn" data-goto="${k}">${labelFor(k,sv)}</button>`).join(" · ")}</p>`:`<p class="hint" style="color:var(--ok)"><b>Complete.</b> Everything REEF asks for is filled in.</p>`}
     <div class="row">
       ${sv.status==="draft"?`<button class="btn grow" data-act="ready" ${m.length?"disabled style='opacity:.5'":""}>Mark ready for REEF</button>`:""}
       ${sv.status==="ready"?`<button class="btn grow" data-act="entered">I entered it on REEF</button><button class="btn ghost" data-act="draft">Back to editing</button>`:""}
@@ -962,7 +1084,7 @@ function renderReview(main, sv){
       <dt>Survey type</dt><dd>${esc(reefType(sv))} · ${i.snorkel?"Snorkel":"Scuba"}</dd>
       <dt>Date</dt>${dd("date",fmtDate(i.date))}
       <dt>Start time</dt>${dd("startTime",roundHour(i.startTime))}
-      <dt>Zone code</dt>${dd("zone",i.zone)}
+      <dt>Zone code</dt>${i.newSite&&!i.zone?`<dd class="miss">New site · ${i.newSite.requested?"requested from REEF "+new Date(i.newSite.requested).toLocaleDateString():"not requested from REEF yet"}</dd>`:dd("zone",i.zone)}
       <dt>Site</dt>${dd("siteName",i.siteName)}
     </dl>
     <span class="step">Step 2 · Conditions</span>
@@ -1050,6 +1172,7 @@ document.addEventListener("click", async e=>{
   if(t.dataset.del){ deleteSurvey(t.dataset.del); return; }
   if(t.dataset.region){ state.settings.region=t.dataset.region; state.currentId=null; loadRegion(t.dataset.region); state.settings.updatedAt=Date.now(); persist(); ui.filter=null; render(); return; }
   if(t.dataset.site){ chooseSite(t.dataset.site); return; }
+  if(t.dataset.newsite){ chooseNewSite(t.dataset.newsite); return; }
   if("area" in t.dataset){ ui.siteArea=t.dataset.area; ui.siteQ=""; renderSitePicker($("#main"),sv); $("#main").scrollTop=0; return; }
   if(t.dataset.filter){ ui.filter=t.dataset.filter; ui.q=""; ui.qStale=false; if(["site","quick","mine","region"].includes(t.dataset.filter)){ state.settings["spList_"+regionOf(sv)]=t.dataset.filter; persist(); } renderSpecies($("#main"),sv); return; }
   if(t.dataset.sortby){ state.settings["spSort_"+regionOf(sv)]=t.dataset.sortby; persist(); renderSpecies($("#main"),sv); return; }
@@ -1082,6 +1205,11 @@ document.addEventListener("click", async e=>{
   const act=t.dataset.act; if(!act) return;
   if(act==="dive-toggle"){ ui.diveOpen[t.dataset.v]=!ui.diveOpen[t.dataset.v]; render(); return; }
   if(act==="suggest-site"){ locateHere(true); return; }
+  if(act==="new-site"){ makeNewSite(sv, ui.here); render(); if(!ui.here) nsLocate(sv, false); $("#siteName")?.focus(); return; }
+  if(act==="new-site-named"){ const name=(ui.siteQ||"").trim(); makeNewSite(sv, ui.here, name); ui.tab="dive"; ui.siteQ=""; ui.siteArea=""; render(); $("#main").scrollTop=0; if(!ui.here) nsLocate(sv, false); toast("New site · "+name); return; }
+  if(act==="new-site-map"){ const ll=ui.mapNew; if(!ll) return; makeNewSite(sv, ll); ui.tab="dive"; ui.mapNew=null; ui.mapSel=null; ui.siteQ=""; render(); $("#main").scrollTop=0; $("#siteName")?.focus(); toast("New site · add its name"); return; }
+  if(act==="ns-locate"){ nsLocate(sv, true); return; }
+  if(act==="ns-cancel"){ delete sv.info.newSite; touch(sv); render(); return; }
   if(act==="edit-diver"){ ui.editDiver=true; render(); $("#memberNo")?.focus(); return; }
   if(act==="done-diver"){ ["memberNo","lastName"].forEach(id=>{const el=$("#"+id); if(el) saveDiverField(el);}); ui.editDiver=false; render(); toast("Saved"); return; }
   if(act==="now-time"){ const d=new Date(); sv.info.startTime=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); touch(sv); render(); return; }
@@ -1090,7 +1218,7 @@ document.addEventListener("click", async e=>{
     const last=Object.values(state.surveys).filter(x=>!x.example&&x.info.siteName).sort((a,b)=>b.createdAt-a.createdAt)[0]; if(!last) return;
     const s=nextDiveFrom(last); state.surveys[s.id]=s; openSurvey(s.id,"dive"); touch(s); toast("Next dive · "+last.info.siteName); return;
   }
-  if(act==="pick-site"){ ui.tab="site"; ui.mapSel=null; ui.siteQ=""; ui.siteArea=sv.info.zone&&SITE_BY_CODE[sv.info.zone]?zoneParents(sv.info.zone).slice(-1)[0]:""; render(); $("#main").scrollTop=0; return; }
+  if(act==="pick-site"){ ui.tab="site"; ui.mapSel=null; ui.mapNew=null; ui.siteQ=""; ui.siteArea=sv.info.zone&&SITE_BY_CODE[sv.info.zone]?zoneParents(sv.info.zone).slice(-1)[0]:""; render(); $("#main").scrollTop=0; return; }
   if(act==="near-me"){ nearMe(); return; }
   if(act==="site-back"){ ui.tab="dive"; render(); return; }
   if(act==="unl-add"){ const n=$("#unlName").value.trim(); if(!n) return; (sv.unlisted=sv.unlisted||[]).push({name:n,v:$("#unlV").value}); touch(sv); render(); return; }
@@ -1139,6 +1267,31 @@ document.addEventListener("click", async e=>{
   if(act==="del"){ deleteSurvey(sv.id); return; }
 });
 for(const ev of ["change","focusout"]) document.addEventListener(ev, e=>{ if(e.target.id==="memberNo"||e.target.id==="lastName") saveDiverField(e.target); });
+document.addEventListener("change", e=>{
+  if(e.target.id!=="nsLoc") return;
+  const sv=cur(); if(!sv?.info.newSite) return;
+  const v=e.target.value.trim();
+  if(!v){ updateNewSite(sv.info.newSite.id,{lat:"",lon:"",area:"",areaName:""}); render(); return; }
+  const ll=parseLL(v); if(!ll){ const h=$("#nsLocHint"); if(h){ h.textContent="Couldn't read that. Use “latitude, longitude”, e.g. 33.3483, -118.3242 or 33 20.898 N, 118 19.452 W."; h.style.color="var(--warn)"; } return; }
+  updateNewSite(sv.info.newSite.id, llPatch(ll)); render();
+});
+/* The email link opens the mail app itself; this just notes the request so the app can say so. */
+document.addEventListener("click", e=>{
+  const a=e.target.closest("a[data-nsmail]"); if(!a) return;
+  if(!state.settings.memberNo) toast("Tip: add your REEF member # on the Log tab so REEF can match the request");
+  const id=a.dataset.nsmail; a.href=newSiteMail(id);   // latest name, location and notes
+  setTimeout(()=>{ updateNewSite(id,{requested:Date.now()}); render(); }, 400);
+});
+function nsLocate(sv, asked){
+  if(!navigator.geolocation){ if(asked) toast("Location isn't available here"); return; }
+  const id=sv.info.newSite?.id; if(!id) return;
+  if(asked) toast("Finding where you are…");
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const ll=[pos.coords.latitude,pos.coords.longitude]; ui.here=ll; ui.hereAt=Date.now();
+    const ns=nsSurveys(id)[0]?.info.newSite; if(!ns || (!asked && hasLL(ns))) return;
+    updateNewSite(id, llPatch(ll)); if(ui.tab==="dive") render(); toast("Location saved for the new site");
+  }, err=>{ if(asked) toast(err.code===1?"Location permission was declined":"Couldn't get your location"); }, {enableHighAccuracy:true, timeout:15000, maximumAge:60000});
+}
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset?.open){ e.preventDefault(); e.target.click(); }});
 document.addEventListener("input", e=>{
   const el=e.target, sv=cur();
@@ -1147,12 +1300,21 @@ document.addEventListener("input", e=>{
   if(el.id==="q"){ ui.q=el.value; ui.qStale=false; renderSpecies($("#main"),sv,true); return; }
   if(el.id==="memberNo"||el.id==="lastName"){ saveDiverField(el); return; }
   if(el.id==="ghTokenIn") return;
+  if(el.dataset.nscode){
+    const v=el.value.replace(/\D/g,"").slice(0,8); el.value=v;
+    if(v.length===8){ const n=applyNewSiteCode(el.dataset.nscode, v); render(); toast(`Zone code ${v} added to ${n} survey${n===1?"":"s"}`); }
+    else if(!v && cur()?.info.newSite?.id===el.dataset.nscode && cur().info.zone){ applyNewSiteCode(el.dataset.nscode, ""); refreshDiveLabels(cur()); }
+    return;
+  }
   if(!sv) return;
+  if(el.id==="nsNotes"){ updateNewSite(sv.info.newSite.id,{notes:el.value}); return; }
+  if(el.id==="nsLoc") return;   // read on change, once the whole pair is typed
   const fields=["nickname","siteName","zone","date","startTime","bottomTime","tempBottom","tempSurface","avgDepth","maxDepth","notes"];
   if(fields.includes(el.id)){
     let v=el.value; if(el.id==="zone") v=v.replace(/\D/g,"").slice(0,8), el.value=v;
     sv.info[el.id]=v;
-    if(el.id==="siteName"){ const hit=(state.settings.sites||[]).find(s=>s.name.toLowerCase()===v.toLowerCase()); if(hit&&!sv.info.zone){ sv.info.zone=hit.zone; $("#zone").value=hit.zone; } }
+    if(el.id==="siteName" && sv.info.newSite){ for(const x of nsSurveys(sv.info.newSite.id)) if(x!==sv){ x.info.siteName=v; x.updatedAt=Date.now(); } }
+    else if(el.id==="siteName"){ const hit=(state.settings.sites||[]).find(s=>s.name.toLowerCase()===v.toLowerCase()); if(hit&&!sv.info.zone){ sv.info.zone=hit.zone; $("#zone").value=hit.zone; } }
     touch(sv); refreshDiveLabels(sv);
     $("#hdrSub").textContent=(sv.info.nickname||sv.info.siteName||"New survey")+" · "+fmtDate(sv.info.date);
   }
