@@ -763,6 +763,19 @@ function siteMatches(q){
   const hits=SITE_LIST.filter(s=>s.code.startsWith(q)||words.every(w=>s.hay.includes(w)));
   return hits.sort((a,b)=>(b.name.toLowerCase().startsWith(q)-a.name.toLowerCase().startsWith(q))||a.name.localeCompare(b.name));
 }
+/* One site in a list. Sites REEF has no GPS for are still pickable; they just aren't on the map. */
+function siteRow(s){ return `<button type="button" data-site="${s.code}"><span class="nm">${esc(s.name)}</span><span class="ar">${esc(s.area)}${COORDS.has(s.code)?"":" · no map location"}</span><span class="cd">${s.code}</span></button>`; }
+/* Map view: typing finds sites by name too, including the ones with no GPS (no dot on the map). */
+function mapHitsHtml(){
+  const raw=(ui.siteQ||"").trim(); if(!raw) return "";
+  const hits=siteMatches(raw.toLowerCase().replace(/['’.]/g,"")), off=hits.filter(s=>!COORDS.has(s.code)).length, SHOW=8;
+  const label=raw.length>24?raw.slice(0,23)+"…":raw;
+  return (hits.length
+      ? `<p class="hint" style="margin:0 0 6px">${hits.length} site${hits.length===1?"":"s"} match${hits.length===1?"es":""}${off?` · ${off} with no map location (no dot), pick ${off===1?"it":"them"} here`:""}</p><div class="sres">${hits.slice(0,SHOW).map(siteRow).join("")}</div>`
+        + (hits.length>SHOW?`<button type="button" class="btn ghost sm" data-siteview="list" data-once="1" style="margin-top:6px">Show all ${hits.length} in the list</button>`:"")
+      : `<div class="empty">No ${esc(R.name)} site matches “${esc(raw)}”.</div>`)
+    + `<div class="row" style="margin-top:6px"><span class="hint grow">Not on REEF's list?</span><button type="button" class="btn ghost sm" data-act="new-site-named">Mark “${esc(label)}” as a new site</button></div>`;
+}
 function renderSitePicker(main, sv){
   const q=(ui.siteQ||"").trim().toLowerCase().replace(/['’.]/g,""), area=ui.siteArea||"";
   const view = ui.siteView || state.settings.siteView || "list";
@@ -774,6 +787,7 @@ function renderSitePicker(main, sv){
       <div class="row"><button class="btn ghost" data-act="site-back">Back</button><h2 class="grow">Dive site</h2>${viewToggle}</div>
       ${searchBox}
     </div>
+    <div id="mapHits">${mapHitsHtml()}</div>
     ${nearControls()}
     <div id="mapPick" class="mappick" aria-live="polite">${mapPickHtml()}</div>
     <div id="sitemap" class="sitemap" aria-label="Map of REEF dive sites"></div>
@@ -783,7 +797,7 @@ function renderSitePicker(main, sv){
     showSiteMap(sv);
     return;
   }
-  const row=s=>`<button type="button" data-site="${s.code}"><span class="nm">${esc(s.name)}</span><span class="ar">${esc(s.area)}</span><span class="cd">${s.code}</span></button>`;
+  const row=siteRow;
   let body=nearControls();
   if(ui.near && !q){
     main.innerHTML=`
@@ -1296,7 +1310,7 @@ document.addEventListener("click", async e=>{
     return;
   }
   if(t.dataset.radius){ state.settings.nearRadius=+t.dataset.radius; persist(); renderSitePicker($("#main"),sv); return; }
-  if(t.dataset.siteview){ ui.siteView=t.dataset.siteview; state.settings.siteView=ui.siteView; persist(); render(); return; }
+  if(t.dataset.siteview){ ui.siteView=t.dataset.siteview; if(!t.dataset.once){ state.settings.siteView=ui.siteView; persist(); } render(); return; }
   if(t.dataset.del){ deleteSurvey(t.dataset.del); return; }
   if(t.dataset.region){ state.settings.region=t.dataset.region; state.currentId=null; loadRegion(t.dataset.region); state.settings.updatedAt=Date.now(); persist(); ui.filter=null; render(); return; }
   if(t.dataset.site){ chooseSite(t.dataset.site); return; }
@@ -1437,7 +1451,7 @@ function nsLocate(sv, asked){
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset?.open){ e.preventDefault(); e.target.click(); }});
 document.addEventListener("input", e=>{
   const el=e.target, sv=cur();
-  if(el.id==="siteQ" && siteMap && document.getElementById("sitemap")){ ui.siteQ=el.value; clearTimeout(ui._mapT); ui._mapT=setTimeout(()=>{ drawSiteDots(true); const nl=document.getElementById("nearList"); if(nl&&ui.near) nl.innerHTML=nearListHtml(); },250); return; }
+  if(el.id==="siteQ" && siteMap && document.getElementById("sitemap")){ ui.siteQ=el.value; const mh=document.getElementById("mapHits"); if(mh) mh.innerHTML=mapHitsHtml(); clearTimeout(ui._mapT); ui._mapT=setTimeout(()=>{ drawSiteDots(true); const nl=document.getElementById("nearList"); if(nl&&ui.near) nl.innerHTML=nearListHtml(); },250); return; }
   if(el.id==="siteQ"){ ui.siteQ=el.value; renderSitePicker($("#main"),sv); const q=$("#siteQ"); q.focus(); q.setSelectionRange(q.value.length,q.value.length); return; }
   if(el.id==="q"){ ui.q=el.value; ui.qStale=false; renderSpecies($("#main"),sv,true); return; }
   if(el.id==="uq"){ ui.uq=el.value; renderUnlisted($("#main"),sv,true); return; }
