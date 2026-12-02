@@ -1021,7 +1021,9 @@ function renderSpecies(main, sv, keepFocus){
   if(ui.filter==="mine"||(ui.filter==="all"&&PAPER.length)) ui.filter="paper";   // "Seen here before" chip removed (Megan, 2026-12-01)
   // Only the kinds this survey type covers (Megan, 2026-12-01): Fish Only hides Fish/Inverts/Algae (every species is a
   // fish already), Invertebrates Only hides Fish.
-  const noInv=reefType(sv)==="Fish Only", noFish=reefType(sv)==="Invertebrates Only"||noInv;
+  // Regions whose REEF survey types don't split fish and invertebrates (the Caribbean) get no Fish/Inverts/Algae chips at all.
+  const kinds=(SURVEY_TYPES[regionOf(sv)]||[]).some(t=>/Invertebrates/.test(t));
+  const noInv=!kinds||reefType(sv)==="Fish Only", noFish=!kinds||reefType(sv)==="Invertebrates Only"||reefType(sv)==="Fish Only";
   if((noInv&&["invert","algae"].includes(ui.filter))||(noFish&&ui.filter==="fish")) ui.filter="paper";
   if(ui.filter==="site" && !freq) ui.filter="paper";
   if(ui.filter==="paper" && !PAPER.length) ui.filter = freq ? "site" : "all";
