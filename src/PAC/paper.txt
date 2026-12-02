@@ -1,0 +1,41 @@
+# REEF data entry › Species List Order "(OLD) Underwater Paper v4 2016" (California, Fish Only).
+# Copied by hand from reef.org/dataentry on 2026-12-01. One line per species: family heading|species code.
+# The app shows these in this exact order, under these headings (Species tab › "REEF paper form", and Submit).
+Damselfish (Pomacentridae)|0005
+Damselfish (Pomacentridae)|0006
+Goby (Gobiidae)|0107
+Goby (Gobiidae)|0108
+Greenling (Hexagrammidae)|0029
+Greenling (Hexagrammidae)|0030
+Greenling (Hexagrammidae)|0032
+Perch (Embiotocidae)|0114
+Perch (Embiotocidae)|0116
+Perch (Embiotocidae)|0117
+Perch (Embiotocidae)|0120
+Perch (Embiotocidae)|0123
+Rockfish (Scorpaenidae)|0045
+Rockfish (Scorpaenidae)|0046
+Rockfish (Scorpaenidae)|0487
+Rockfish (Scorpaenidae)|0052
+Rockfish (Scorpaenidae)|0053
+Rockfish (Scorpaenidae)|0055
+Rockfish (Scorpaenidae)|0056
+Rockfish (Scorpaenidae)|0062
+Rockfish (Scorpaenidae)|0063
+Rockfish (Scorpaenidae)|0353
+Sculpin (Cottidae)|0069
+Sculpin (Cottidae)|0079
+Sea Bass (Serranidae)|0001
+Sea Bass (Serranidae)|0003
+Sea Chub (Kyphosidae)|0035
+Sea Chub (Kyphosidae)|0036
+Wrasse (Labridae)|0127
+Wrasse (Labridae)|0129
+Wrasse (Labridae)|0128
+Other|0082
+Other|0070
+Other|0010
+Other|0086
+Other|0016
+Other|0026
+Other|0138

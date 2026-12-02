@@ -88,11 +88,13 @@
 0127|California Sheephead|Bodianus pulcher|Labridae|Wrasse
 0228|California Skate|Raja inornata|Rajidae|Skate
 0374|California Tonguefish|Symphurus atricaudus|Cynoglossidae|Tonguefishes
+0106|California Yellowtail|Seriola dorsalis|Carangidae|Jack
 0049|Canary Rockfish|Sebastes pinniger|Scorpaenidae|Scorpionfish
 0470|Canary Rockfish YOY|Sebastes pinniger (YOY)|Scorpaenidae|Scorpionfish
 0150|Candy Stripe Shrimp|Lebbeus grandimanus|Arthropoda|Arthropods
 0515|Canyon Sculpin|Icelinus limbaughi|Psychrolutidae|Marine Sculpins
 0229|Catalina Conger|Gnathophis catalinensis|Congridae|Conger Eel
+0590|Chameleon Wrasse|Halichoeres dispilus|Labridae|Wrasse
 0545|Cheekspot Goby|Ilypnus gilberti|Gobiidae|Goby
 0424|Chestnut Cowry|Cypraea spadicea|Mollusca|Mollusks
 0383|Chillipepper|Sebastes goodei|Scorpaenidae|Scorpionfish
@@ -118,6 +120,7 @@
 0584|Coral Hawkfish|Cirrhitichthys oxycephalus|Cirrhitidae|Hawkfish
 0071|Coralline Sculpin|Artedius corallinus|Psychrolutidae|Marine Sculpins
 0547|Cortez Angelfish|Pomacanthus zonipectus|Pomacanthidae|Angelfish
+0593|Cortez Damselfish Juvenile|Stegastes rectifraenum|Pomacentridae|Damselfish
 0554|Cowcod|Sebastes levis|Scorpaenidae|Scorpionfish
 0562|Cowcod YOY|Sebastes levis|Scorpaenidae|Scorpionfish
 0231|Crescent Gunnel|Pholis laeta|Pholidae|Gunnel
@@ -269,10 +272,12 @@
 0167|Orange Sea Pen|Ptilosarcus gurneyi|Cnidaria|Cnidarians
 0190|Orange Social Ascidian|Metandrocarpa taylori|Urochordata|Urochordates
 0524|Orange Zoanthid|Epizoanthus scotinus|Cnidaria|Cnidarians
+0589|Orangeside Triggerfish|Sufflamen verres|Balistidae|Leatherjacket
 0110|Orangethroat Pikeblenny|Chaenopsis alepidota|Chaenopsidae|Blenny (pike, tube and flag)
 0184|Oregon Triton|Fusitriton oregonensis|Mollusca|Mollusks
 0100|Pacific Barracuda|Sphyraena argentea|Sphyraenidae|Barracuda
 0101|Pacific Bonito|Sarda chiliensis|Scombridae|Mackerel
+0592|Pacific Bumper|Chloroscombrus orqueta|Carangidae|Jack
 0270|Pacific Burrfish|Chilomycterus affinis|Tetraodontidae|Puffer
 0271|Pacific Cod|Gadus macrocephalus|Gadidae|Cod
 0573|Pacific Creolefish|Cephalopholis colonus|Serranidae|Sea Bass
@@ -284,6 +289,7 @@
 0544|Pacific Lamprey|Entosphenus tridentatus|Petromyzontidae|Lamprey
 0580|Pacific Mutton Hamlet|Alphestes immaculatus|Serranidae|Sea Bass
 0466|Pacific Pompano|Peprilus simillimus|Stromateidae|Butterfishes
+0588|Pacific Porgy|Calamus brachysomus|Sparidae|Porgy
 0347|Pacific Sand Lance|Ammodytes personatus|Ammodytidae|Sand Lance
 0024|Pacific Sanddab|Citharichthys sordidus|Paralichthyidae|Sand Flounder
 0105|Pacific Sardine|Sardinops sagax|Clupeidae|Herring
@@ -291,6 +297,7 @@
 0276|Pacific Sierra|Scomberomorus sierra|Scombridae|Mackerel
 0133|Pacific Spiny Lumpsucker|Eumicrotremus orbis|Cyclopteridae|Snailfish
 0075|Pacific Staghorn Sculpin|Leptocottus armatus|Cottidae|Sculpin
+0591|Pacific Stargazer|Astroscopus zephyreus|Uranoscopidae|Stargazers
 0277|Pacific Tomcod|Microgadus proximus|Gadidae|Cod
 0278|Padded Sculpin|Artedius fenestralis|Psychrolutidae|Marine Sculpins
 0032|Painted Greenling|Oxylebius pictus|Hexagrammidae|Greenling
@@ -544,7 +551,6 @@
 0018|Yellowfin Fringehead|Neoclinus stephensae|Chaenopsidae|Blenny (pike, tube and flag)
 0558|Yellowfin Goby|Acanthogobius flavimanus|Gobiidae|Goby
 0343|Yellowfin Tuna|Thunnus albacares|Scombridae|Mackerel
-0106|Yellowtail|Seriola lalandi|Carangidae|Jack
 0065|Yellowtail Rockfish|Sebastes flavidus|Scorpaenidae|Scorpionfish
 0475|Yellowtail Rockfish YOY|Sebastes flavidus (YOY)|Scorpaenidae|Scorpionfish
 0112|Zebra Goby|Lythrypnus zebra|Gobiidae|Goby

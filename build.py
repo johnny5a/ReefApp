@@ -179,6 +179,23 @@ def form_order(region, species):
     return {"names": names, "codes": codes}
 
 
+def paper_form(region, species):
+    """REEF's paper-form species list (data entry › Species List Order "Underwater Paper"), hand-copied into
+    paper.txt as "heading|code" lines: [[heading, [codes...]], ...] in REEF's order. Codes not in species.txt are dropped."""
+    listed = {l.split("|")[0] for l in species.splitlines()}
+    groups = []
+    for l in read(src / region / "paper.txt").splitlines():
+        if l.startswith("#") or l.count("|") != 1:
+            continue
+        head, code = (x.strip() for x in l.split("|"))
+        if code not in listed:
+            continue
+        if not groups or groups[-1][0] != head:
+            groups.append([head, []])
+        groups[-1][1].append(code)
+    return groups
+
+
 (root / "data").mkdir(exist_ok=True)
 date = read(src / "data_date.txt")
 built, manifest, root_of, all_issues = [], [], {}, {}
@@ -202,7 +219,8 @@ for r in CONFIG:
     seen, seen_n = seen_in_region(region, species)
     data = {"region": region, **info, "date": date, "sites": sites, "species": species,
             "unlisted": unlisted, "freq": freq, "quick": quick_codes(region, species, freq), "famOrder": fam_order,
-            "coords": coords, "formGroups": form_order(region, species), "seen": seen, "seenN": seen_n}
+            "coords": coords, "formGroups": form_order(region, species), "seen": seen, "seenN": seen_n,
+            "paper": paper_form(region, species)}
     (root / "data" / f"{region}.json").write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
     built.append({"code": region, "name": info["name"], "long": info["long"], "surveyTypes": info["surveyTypes"]})
     manifest.append({"file": f"data/{region}.json", "precache": bool(r.get("precache"))})
