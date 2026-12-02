@@ -546,7 +546,7 @@ function renderLog(main){
   </div>
   <div class="card">
     <h3>Past REEF surveys</h3>
-    <p class="hint">Add surveys you've already entered on REEF, using the CSV from each survey's page on reef.org. Their species show under “Seen here before” and “You've seen” on the Species tab, and the site's habitat and depths become its defaults.</p>
+    <p class="hint">Add surveys you've already entered on REEF, using the CSV from each survey's page on reef.org. Their species show under “You've seen” on the Species tab, and the site's habitat and depths become its defaults.</p>
     <div class="row"><button class="btn ghost" data-act="import-csv">Import REEF survey CSVs</button></div>
     <input type="file" id="reefCsvFile" accept=".csv,text/csv,text/comma-separated-values" multiple hidden>
   </div>
@@ -1011,10 +1011,10 @@ function renderSpecies(main, sv, keepFocus){
   // Default list: the diver's last choice in this region; fall back when the site has no history.
   // Default list: REEF's paper form (Megan, 2026-12-01), else the diver's last choice ("spList2", a fresh key so everyone
   // starts on the paper form once). "Common in" and "Seen in <region>" were removed; Unlisted has its own tab.
-  if(!ui.filter){ const want=spPref(sv,"spList2","paper"); ui.filter = ["site","mine","you","paper"].includes(want) ? want : "paper"; }
+  if(!ui.filter){ const want=spPref(sv,"spList2","paper"); ui.filter = ["site","you","paper"].includes(want) ? want : "paper"; }
   if(["quick","region","unlisted"].includes(ui.filter)) ui.filter="paper";
   if(ui.filter==="you" && !MINE_ALL.size) ui.filter="paper";
-  if(ui.filter==="mine" && !mineN) ui.filter="paper";
+  if(ui.filter==="mine") ui.filter="paper";   // "Seen here before" chip removed (Megan, 2026-12-01)
   if(ui.filter==="site" && !freq) ui.filter="paper";
   if(ui.filter==="paper" && !PAPER.length) ui.filter = freq ? "site" : "all";
   const list=filtered(sv);
@@ -1041,7 +1041,7 @@ function renderSpecies(main, sv, keepFocus){
   if(unlHits.length) body+=`<div class="fam">Other REEF species · enter as Unlisted on REEF</div>`+unlHits.map(u=>unlRow(u,sv)).join("");
   if(ui.filter==="mine" && !ui.q.trim() && mineUnl.length) body+=`<div class="fam">Unlisted species you logged here</div>`+mineUnl.map(u=>unlRow(UNL_BY[u.sci]||{name:u.name,sci:u.sci,fam:u.fam||"",regs:[]},sv)).join("");
   const siteName=freq?(freq.own?(sv.info.siteName||"this site"):tidy(ZONES.get(freq.code)||"this area")):"";
-  const chips=[...(PAPER.length?[["paper",`REEF paper form (${PAPERSET.size})`]]:[]),...(freq?[["site","At this site"]]:[]),...(mineN?[["mine",`Seen here before (${mineN})`]]:[]),...(MINE_ALL.size?[["you",`You've seen in ${esc(R.name)} (${MINE_ALL.size})`]]:[]),["seen",`Seen (${Object.keys(sv.counts).length})`],["fish","Fish"],["invert","Inverts"],["algae","Algae"],["all",`All ${esc(R.name)}`]];
+  const chips=[...(PAPER.length?[["paper",`REEF paper form (${PAPERSET.size})`]]:[]),...(freq?[["site","At this site"]]:[]),...(MINE_ALL.size?[["you",`You've seen (${MINE_ALL.size})`]]:[]),["seen",`Logged this dive (${Object.keys(sv.counts).length})`],["fish","Fish"],["invert","Inverts"],["algae","Algae"],["all",`All ${esc(R.name)}`]];
   const sorts=[...(freq?[["freq","Most seen here"]]:[]),["az","A–Z"],["fam","Family"]];
   const html=`
   <div class="sbar">
@@ -1296,7 +1296,7 @@ document.addEventListener("click", async e=>{
     const row=t.closest(".sp"); row.classList.toggle("on", !!sv.counts[k]);
     row.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.v===sv.counts[k]));
     updateCounts(sv);
-    const seenChip=document.querySelector('[data-filter="seen"]'); if(seenChip) seenChip.textContent=`Seen (${Object.keys(sv.counts).length})`;
+    const seenChip=document.querySelector('[data-filter="seen"]'); if(seenChip) seenChip.textContent=`Logged this dive (${Object.keys(sv.counts).length})`;
     searchDone();
     if(navigator.vibrate) try{navigator.vibrate(10)}catch(_){}
     return;
@@ -1308,7 +1308,7 @@ document.addEventListener("click", async e=>{
   if(t.dataset.site){ chooseSite(t.dataset.site); return; }
   if(t.dataset.newsite){ chooseNewSite(t.dataset.newsite); return; }
   if("area" in t.dataset){ ui.siteArea=t.dataset.area; ui.siteQ=""; renderSitePicker($("#main"),sv); $("#main").scrollTop=0; return; }
-  if(t.dataset.filter){ ui.filter=t.dataset.filter; ui.q=""; ui.qStale=false; if(["site","mine","you","paper"].includes(t.dataset.filter)){ state.settings["spList2_"+regionOf(sv)]=t.dataset.filter; persist(); } renderSpecies($("#main"),sv); return; }
+  if(t.dataset.filter){ ui.filter=t.dataset.filter; ui.q=""; ui.qStale=false; if(["site","you","paper"].includes(t.dataset.filter)){ state.settings["spList2_"+regionOf(sv)]=t.dataset.filter; persist(); } renderSpecies($("#main"),sv); return; }
   if(t.dataset.sumorder){ state.settings["sumOrder_"+regionOf(sv)]=t.dataset.sumorder; persist(); renderReview($("#main"),sv); return; }
   if(t.dataset.sortby){ state.settings["spSort_"+regionOf(sv)]=t.dataset.sortby; persist(); renderSpecies($("#main"),sv); return; }
   if(t.dataset.unl){
