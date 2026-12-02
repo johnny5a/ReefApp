@@ -1,7 +1,8 @@
-# REEF data entry › Species List Order "PNW v5 2023": REEF's paper form with fish and invertebrates.
-# name: PNW v5 2023
+# REEF data entry › Species List Order "Underwater Paper v5 2023": California's paper form with fish and invertebrates.
+# name: Underwater Paper v5 2023
 # types: Fish and Invertebrates
-# Megan uses this one for California Fish and Invertebrates surveys (2026-12-01). Copied from her reef.org printout.
+# From Megan's reef.org printout (2026-12-01), replacing the PNW v5 2023 list she sent first by mistake.
+# Same 97 species, order and headings as PNW v5 2023; only the list name differs.
 # One line per species: family heading|species code.
 Flatfish|0239
 Flatfish|0025
