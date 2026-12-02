@@ -478,7 +478,7 @@ function newSitesCard(){
     ${pend.map(e=>`<div class="nsbox">
       <div><b>${esc(e.name||"Unnamed new site")}</b> <span class="hint">· ${e.surveys.length} survey${e.surveys.length===1?"":"s"}${multi?" · "+esc(REGIONS.find(r=>r.code===e.region)?.name||e.region):""}${hasLL(e.ns)?"":" · no location yet"}</span></div>
       <p class="hint">${e.ns.requested?`Requested ${new Date(e.ns.requested).toLocaleDateString()}.`:`Not requested yet.`} ${!e.name||!hasLL(e.ns)?`<button type="button" class="linkbtn" data-open="${e.surveys[0].id}" style="display:inline;padding:0">Add the ${!e.name?"name":"location"}</button>`:""}</p>
-      <div class="row"><a class="btn sm${e.ns.requested?" ghost":""}" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(newSiteMail(e.ns.id))}" data-nsmail="${e.ns.id}">${e.ns.requested?"Email again":"Email REEF"}</a>
+      <div class="row"><a class="btn sm${e.ns.requested?" ghost":""}" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(newSiteMail(e.ns.id))}" data-nsmail="${e.ns.id}">${e.ns.requested?"Email again":"Email REEF"}</a>${jannaBtn(e.ns,true)}
         <input type="text" class="grow" data-nscode="${e.ns.id}" inputmode="numeric" maxlength="8" placeholder="Zone code from REEF" aria-label="Zone code from REEF for ${esc(e.name)}" autocomplete="off" style="flex:1;width:auto;min-width:0"></div>
     </div>`).join("")}
   </div>`;
@@ -644,6 +644,19 @@ function applyNewSiteCode(id, code){
   for(const s of list){ s.info.zone=code; s.info.newSite.code=code||undefined; s.updatedAt=now; if(code) rememberSite(s); }
   persist(); return list.length;
 }
+/* Short email to Janna at REEF: just the site name and its GPS location. */
+const JANNA="janna@reef.org";
+function newSiteJannaMail(id){
+  const list=nsSurveys(id); if(!list.length) return "";
+  const s0=list.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0], ns=s0.info.newSite, name=s0.info.siteName||"(no name yet)";
+  const L=["Hi Janna,","","Here's a new dive site:","",`Site name: ${name}`,
+    hasLL(ns)?`GPS: ${llDDM(ns)}`:"GPS: (not recorded)",
+    hasLL(ns)?`Decimal: ${ns.lat}, ${ns.lon}`:"",
+    hasLL(ns)?`Map: https://maps.google.com/?q=${ns.lat},${ns.lon}`:"",
+    "",state.settings.memberNo?`REEF member #: ${state.settings.memberNo}`:"",state.settings.lastName?`Name: ${state.settings.lastName}`:"","","Thank you!"].filter((x,i,a)=>x!==""||a[i-1]!=="");
+  return `mailto:${JANNA}?subject=${encodeURIComponent("New dive site: "+name)}&body=${encodeURIComponent(L.join("\n"))}`;
+}
+function jannaBtn(ns, small){ return `<a class="btn ghost${small?" sm":""}" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(newSiteJannaMail(ns.id))}" data-nsjanna="${ns.id}">${ns.janna?"Email Janna again":"Email Janna (name + GPS)"}</a>`; }
 function newSiteMail(id){
   const list=nsSurveys(id); if(!list.length) return "";
   const s0=list.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0], ns=s0.info.newSite, name=s0.info.siteName||"(no name yet)";
@@ -669,7 +682,7 @@ function newSiteHtml(sv){
     <p class="hint" id="nsLocHint">${has?`${esc(llDDM(ns))}${ns.areaName?` · REEF area ${esc(ns.areaName)} (${esc(ns.area)})`:""}`:`Tap Here at the site, tap the spot on the site map, or paste coordinates.`}</p>
     ${near&&near.d<1?`<p class="hint" style="color:var(--warn)">${esc(near.s.name)} (${near.s.code}) is a REEF site ${fmtDist(near.d)} away. Same place? <button type="button" class="linkbtn" data-site="${near.s.code}">Use it instead</button></p>`:""}
     <label class="f"><span>Landmarks / how to find it <span class="hint">(goes to REEF with the request)</span></span><textarea id="nsNotes" placeholder="e.g. north side of the breakwater, mooring buoy, nearest beach">${esc(ns.notes||"")}</textarea></label>
-    ${!i.zone?`<div class="row"><a class="btn${ns.requested?" ghost":""}" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(newSiteMail(ns.id))}" data-nsmail="${ns.id}">${ns.requested?"Email REEF again":"Email REEF for a zone code"}</a></div>
+    ${!i.zone?`<div class="row"><a class="btn${ns.requested?" ghost":""}" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(newSiteMail(ns.id))}" data-nsmail="${ns.id}">${ns.requested?"Email REEF again":"Email REEF for a zone code"}</a>${jannaBtn(ns)}</div>${ns.janna?`<p class="hint">Emailed Janna ${new Date(ns.janna).toLocaleDateString()}.</p>`:""}
     <p class="hint">${ns.requested?`Requested ${new Date(ns.requested).toLocaleDateString()}. `:""}Opens your mail app with the site details, addressed to zonecode@REEF.org.</p>`:""}
     <label class="${i.zone?"f":"f missing"}" data-k="zone"><span>Zone code from REEF</span><input type="text" data-nscode="${ns.id}" inputmode="numeric" maxlength="8" value="${esc(i.zone)}" placeholder="8 digits, when REEF replies" autocomplete="off"></label>
     ${n>1?`<p class="hint">${n} surveys are at this new site; the location, notes and code are shared by all of them.</p>`:""}
@@ -1396,6 +1409,13 @@ document.addEventListener("change", e=>{
   if(!v){ updateNewSite(sv.info.newSite.id,{lat:"",lon:"",area:"",areaName:""}); render(); return; }
   const ll=parseLL(v); if(!ll){ const h=$("#nsLocHint"); if(h){ h.textContent="Couldn't read that. Use “latitude, longitude”, e.g. 33.3483, -118.3242 or 33 20.898 N, 118 19.452 W."; h.style.color="var(--warn)"; } return; }
   updateNewSite(sv.info.newSite.id, llPatch(ll)); render();
+});
+document.addEventListener("click", e=>{
+  const a=e.target.closest("a[data-nsjanna]"); if(!a) return;
+  const id=a.dataset.nsjanna, ns=nsSurveys(id)[0]?.info.newSite;
+  if(!hasLL(ns)) toast("No GPS location yet: tap Here or type it in first");
+  a.href=newSiteJannaMail(id);   // latest name and location
+  setTimeout(()=>{ updateNewSite(id,{janna:Date.now()}); render(); }, 400);
 });
 /* The email link opens the mail app itself; this just notes the request so the app can say so. */
 document.addEventListener("click", e=>{
