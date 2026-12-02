@@ -11,7 +11,7 @@ A phone app for logging [REEF](https://www.reef.org) Volunteer Fish Survey dives
 
 ## Data
 - Surveys are stored only on the phone (in the app's own storage). Use **Back up** on the Log tab now and then and save the file to iCloud Drive; **Restore** reads it back on any device.
-- **Copy data (JSON)** or **Copy all ready surveys for Claude** puts survey data on the clipboard to paste into Claude, which can fill in REEF's web form for you.
+- **Claude helpers** (off by default; turn on in Log › Extras, per phone): **Copy data (JSON)** and **Copy all ready surveys for Claude** put survey data on the clipboard to paste into Claude, which can fill in REEF's web form for you.
 - After entering them on REEF, **Mark all ready as entered** on the Log tab updates every ready survey in one tap.
 - The Log tab reminds you to back up once a few surveys have changed since the last backup.
 

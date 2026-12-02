@@ -397,6 +397,8 @@ function updateCounts(sv){
   const nu = sv ? (sv.unlisted||[]).length + (PAPER.length ? Object.keys(sv.counts).filter(k=>BYKEY[k]&&!PAPERSET.has(BYKEY[k].code)).length : 0) : 0;
   $("#nUnl").textContent = sv ? (nu ? nu+" added" : "Not on form") : "—";
 }
+/* Claude helpers (copy-for-Claude buttons and hints) are off unless this phone turns them on in Log › Extras. */
+function claudeOn(){ return !!state.settings.claude; }
 function render(){
   const want = cur() ? regionOf(cur()) : (state.settings.region||"PAC");
   if(R?.region!==want){ loadRegion(want).then(ok=>{ if(ok) render(); }); if(!R){ $("#main").innerHTML=`<div class="empty">Loading REEF data…</div>`; return; } }
@@ -519,7 +521,7 @@ function renderLog(main){
     <p class="hint">REEF species lists, sites and site histories ${/^\d{4}-/.test(DATA_DATE)?"updated "+new Date(DATA_DATE+"T12:00:00").toLocaleDateString():"not downloaded yet"}. They refresh from reef.org each month.</p>
     ${ghToken()?`<p class="hint"><b>Automatic backup is on.</b> Every change is saved to a private backup in your GitHub account a few seconds later, whenever you have signal. ${state.settings.ghError?`<b style="color:var(--warn)">Last try failed: ${esc(state.settings.ghError)}.</b> `:state.settings.lastBackupAuto?"Last backed up "+fmtWhen(state.settings.lastBackupAuto)+". ":""}${unsaved.length?`${unsaved.length} change${unsaved.length===1?"":"s"} waiting. `:""}</p>`
     :`<p class="hint">Surveys live only on this phone. ${state.settings.lastBackup?"Last backup "+new Date(state.settings.lastBackup).toLocaleDateString()+".":"<b style='color:var(--warn)'>Not backed up yet.</b>"} ${lb&&unsaved.length?`${unsaved.length} changed since then. `:""}</p>
-    <details class="ghsetup" ${state.settings.lastBackup?"":"open"}><summary><b>Turn on automatic backup</b> (recommended)</summary>
+    <details class="ghsetup"><summary><b>Automatic backup with a GitHub account</b> (optional)</summary>
       <p class="hint">Saves every change to a private backup in your GitHub account, with no tapping. GitHub keeps every earlier version, and a new phone gets your surveys back by turning this on there.</p>
       <ol class="hint" style="padding-left:18px;margin:6px 0">
         <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=REEF%20Dive%20Survey" target="_blank" rel="noopener">Make a GitHub key</a> (the “gist” box is already ticked). Pick “No expiration”, tap <b>Generate token</b>, and copy it.</li>
@@ -528,7 +530,7 @@ function renderLog(main){
       <div class="row"><input type="password" id="ghTokenIn" class="grow" placeholder="ghp_…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub key"><button class="btn sm" data-act="gh-on">Turn on</button></div>
     </details>`}
     <div class="row">
-      <button class="btn ghost" data-act="copy-ready">Copy all ready surveys for Claude</button>
+      ${claudeOn()?`<button class="btn ghost" data-act="copy-ready">Copy all ready surveys for Claude</button>`:""}
       ${counts.ready?`<button class="btn ghost" data-act="all-entered">Mark ${counts.ready===1?"the ready survey":"all "+counts.ready+" ready"} as entered</button>`:""}
       ${ghToken()?`<button class="btn ghost" data-act="gh-now">Back up now</button><button class="btn ghost" data-act="gh-restore">Restore from GitHub</button>`:""}
       <button class="btn ghost" data-act="backup">${ghToken()?"Save a backup file":"Back up"}</button>
@@ -542,7 +544,11 @@ function renderLog(main){
     <p class="hint">Add surveys you've already entered on REEF, using the CSV from each survey's page on reef.org. Their species show under “Seen here before” and “You've seen” on the Species tab, and the site's habitat and depths become its defaults.</p>
     <div class="row"><button class="btn ghost" data-act="import-csv">Import REEF survey CSVs</button></div>
     <input type="file" id="reefCsvFile" accept=".csv,text/csv,text/comma-separated-values" multiple hidden>
-  </div>`;
+  </div>
+  <details class="card"><summary class="hint" style="cursor:pointer"><b>Extras</b></summary>
+    <label class="row" style="margin-top:10px;gap:10px;align-items:flex-start"><input type="checkbox" id="claudeOpt" ${claudeOn()?"checked":""} style="width:22px;height:22px;flex:none;margin-top:2px">
+      <span class="hint" style="margin:0"><b>Claude helpers.</b> Adds buttons that copy your surveys as data for Claude, which can fill in REEF's form for you. Only on this phone.</span></label>
+  </details>`;
 }
 
 function seg(id, opts, val){
@@ -1187,10 +1193,10 @@ function renderReview(main, sv){
   <div class="card">
     <h3>Get it into REEF</h3>
     <p class="hint"><b>Type it in:</b> open <a href="https://www.reef.org/dataentry">REEF data entry</a>, log in with member # ${esc(state.settings.memberNo||"…")} and your last name, and follow the steps above in order. Species are grouped by family, the way REEF lists them.</p>
-    <p class="hint"><b>Let Claude do it:</b> mark the survey ready, tap <b>Copy data (JSON)</b>, and paste it into a chat in your Reef Survey App project with “enter this survey on REEF.” Claude fills in REEF's form and stops before Submit so you can check it.</p>
+    ${claudeOn()?`<p class="hint"><b>Let Claude do it:</b> mark the survey ready, tap <b>Copy data (JSON)</b>, and paste it into a chat in your Reef Survey App project with “enter this survey on REEF.” Claude fills in REEF's form and stops before Submit so you can check it.</p>`:""}
     <div class="row">
       <button class="btn ghost" data-act="copy-text">Copy summary</button>
-      <button class="btn ghost" data-act="copy-json">Copy data (JSON)</button>
+      ${claudeOn()?`<button class="btn ghost" data-act="copy-json">Copy data (JSON)</button>`:""}
       <button class="btn ghost" data-act="dl-csv" id="dlCsv">Download CSV</button>
     </div>
   </div>
@@ -1382,6 +1388,7 @@ document.addEventListener("click", async e=>{
   if(act==="del"){ deleteSurvey(sv.id); return; }
 });
 for(const ev of ["change","focusout"]) document.addEventListener(ev, e=>{ if(e.target.id==="memberNo"||e.target.id==="lastName") saveDiverField(e.target); });
+document.addEventListener("change", e=>{ if(e.target.id==="claudeOpt"){ state.settings.claude=e.target.checked; state.settings.updatedAt=Date.now(); persist(); toast(e.target.checked?"Claude helpers on":"Claude helpers off"); } });
 document.addEventListener("change", e=>{
   if(e.target.id!=="nsLoc") return;
   const sv=cur(); if(!sv?.info.newSite) return;
