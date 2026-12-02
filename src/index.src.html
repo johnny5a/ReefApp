@@ -211,7 +211,7 @@ const tidy = n => n.replace(/\s+/g," ").trim();
 
 // Filled by useRegion(); every list below belongs to the region currently loaded.
 let R = null;                                   // {region,name,long,root,near,habitats,date}
-let PAPER=[], PAPERSET=new Set(), SEEN_N=0, COORDS=new Map(), SPECIES=[], BYKEY={}, QUICKSET=new Set(), SEEN=new Map(), FREQ=new Map(), UNL=[], UNL_BY={}, ZONES=new Map(), SITE_LIST=[], SITE_BY_CODE={}, HABITATS=[], DATA_DATE="";
+let PAPER=[], PAPER_NAME="", PAPERSET=new Set(), SEEN_N=0, COORDS=new Map(), SPECIES=[], BYKEY={}, QUICKSET=new Set(), SEEN=new Map(), FREQ=new Map(), UNL=[], UNL_BY={}, ZONES=new Map(), SITE_LIST=[], SITE_BY_CODE={}, HABITATS=[], DATA_DATE="";
 const regionCache = {};
 
 function zoneParents(code){ const out=[]; for(let k=code.length-1;k>=1;k--){ const p=code.slice(0,k); if(ZONES.has(p)) out.unshift(p); } return out; }
@@ -232,10 +232,10 @@ function parseRegion(d){
   const fg = d.formGroups; const formNames = fg?.names||[];
   if(fg) for(const sp of species){ const g=fg.codes[sp.code]; if(g){ sp.gi=g[0]; sp.gp=g[1]; } }
   const coords = new Map((d.coords||"").split("\n").filter(Boolean).map(l=>{ const [c,la,lo,fl]=l.split("|"); return [c,[+la,+lo,fl==="a"]]; }));
-  return {meta:{region:d.region,name:d.name,long:d.long,root:d.root,near:d.near||[],habitats:d.habitats||[],date:d.date||"",famOrder,formNames,example:d.example||"Site name, area, or zone code"}, species, coords, unl, zones, freq, quick:new Set(d.quick||[]), seen:new Map((d.seen||"").split(",").filter(Boolean).map(x=>{const [c,p]=x.split(":"); return [c,+p];})), seenN:d.seenN||0, paper:d.paper||[]};
+  return {meta:{region:d.region,name:d.name,long:d.long,root:d.root,near:d.near||[],habitats:d.habitats||[],date:d.date||"",famOrder,formNames,example:d.example||"Site name, area, or zone code"}, species, coords, unl, zones, freq, quick:new Set(d.quick||[]), seen:new Map((d.seen||"").split(",").filter(Boolean).map(x=>{const [c,p]=x.split(":"); return [c,+p];})), seenN:d.seenN||0, paper:d.paper||[], paperName:d.paperName||""};
 }
 function useRegion(x){
-  R=x.meta; COORDS=x.coords; SPECIES=x.species; BYKEY=Object.fromEntries(SPECIES.map(s=>[s.key,s])); QUICKSET=x.quick; SEEN=x.seen; SEEN_N=x.seenN; PAPER=x.paper||[]; PAPERSET=new Set(PAPER.flatMap(g=>g[1]));
+  R=x.meta; COORDS=x.coords; SPECIES=x.species; BYKEY=Object.fromEntries(SPECIES.map(s=>[s.key,s])); QUICKSET=x.quick; SEEN=x.seen; SEEN_N=x.seenN; PAPER=x.paper||[]; PAPER_NAME=x.paperName||"REEF paper form"; PAPERSET=new Set(PAPER.flatMap(g=>g[1]));
   UNL=x.unl; UNL_BY=Object.fromEntries(UNL.map(u=>[u.sci,u])); FREQ=x.freq; ZONES=x.zones; HABITATS=R.habitats; DATA_DATE=R.date;
   SITE_LIST=[...ZONES.entries()].filter(([c,n])=>c.length===8 && !/^Please use/i.test(n)).map(([code,name])=>({code,name:tidy(name),area:areaLabel(code),hay:(name+" "+zoneParents(code).map(p=>ZONES.get(p)).join(" ")).toLowerCase().replace(/['’.]/g,"")}));
   SITE_BY_CODE=Object.fromEntries(SITE_LIST.map(s=>[s.code,s]));
@@ -1020,7 +1020,7 @@ function renderSpecies(main, sv, keepFocus){
     <div class="ctl"><span class="ctl-l">Show</span><div class="chips" role="group" aria-label="Which species to show">${chips.map(([k,t])=>`<button type="button" data-filter="${k}" aria-pressed="${!ui.q&&ui.filter===k}">${t}</button>`).join("")}</div></div>
     <div class="ctl"><span class="ctl-l">Sort</span><div class="sortseg" role="radiogroup" aria-label="Sort order">${sorts.map(([k,t])=>`<button type="button" role="radio" data-sortby="${k}" aria-checked="${sortBy===k}">${t}</button>`).join("")}</div></div>
     ${ui.filter==="site"&&!ui.q.trim()&&freq?`<p class="hint">Species seen on at least ${SITE_MIN_PCT}% of REEF surveys at <b>${esc(siteName)}</b> (${freq.n.toLocaleString()} surveys)${freq.own?"":`; ${esc(sv.info.siteName||"this site")} has fewer than ${FREQ_MIN_SURVEYS} surveys, so this uses the wider area`}.</p>`:""}
-    ${ui.filter==="paper"&&!ui.q.trim()?`<p class="hint">REEF's paper survey form for <b>${esc(R.name)}</b>, in the same order and families as reef.org's data entry with <b>Species List Order: (OLD) Underwater Paper v4 2016</b>. The Sort setting doesn't apply here.</p>`:""}
+    ${ui.filter==="paper"&&!ui.q.trim()?`<p class="hint">REEF's paper survey form for <b>${esc(R.name)}</b>, in the same order and families as reef.org's data entry with <b>Species List Order: ${esc(PAPER_NAME)}</b>. The Sort setting doesn't apply here.</p>`:""}
     ${ui.filter==="region"&&!ui.q.trim()?`<p class="hint">Every species REEF divers have reported in <b>${esc(R.name)}</b> (${SEEN_N.toLocaleString()} surveys), with no cut-off, rare ones included.</p>`:""}
     ${ui.filter==="mine"&&!ui.q.trim()?`<p class="hint">Species you logged on your ${HIST.dives} earlier dive${HIST.dives===1?"":"s"} at <b>${esc(sv.info.siteName||"this site")}</b>. Nothing is filled in: tap what you saw this time.</p>`:""}
     ${!freq&&sv.info.zone&&FREQ.size?`<p class="hint">No REEF survey history for this site yet, so showing the standard list.</p>`:""}
@@ -1112,7 +1112,7 @@ function summaryText(sv){
   L.push(`Habitat: ${i.habitat||"—"}`);
   if(sumOrder(sv)==="paper"){
     const {groups,extra}=paperRows(sv);
-    L.push(``,`SPECIES · REEF paper form order (Underwater Paper v4 2016)`);
+    L.push(``,`SPECIES · REEF paper form order (${PAPER_NAME})`);
     for(const {g,rows} of groups){ const seen=rows.filter(x=>x.v); if(!seen.length) continue; L.push(`  ${g}`); seen.forEach(({s,v})=>L.push(`    ${v}  ${s.name} [${s.code}]`)); }
     if(extra.length){ L.push(``,`NOT ON THE PAPER FORM: add with "Goto Unlisted Species" (${extra.length})`); extra.forEach(({s,v})=>L.push(`    ${v}  ${s.name}${s.code?" ["+s.code+"]":""}`)); }
   } else for(const {g,rows} of summaryRows(sv)){
@@ -1173,7 +1173,7 @@ function renderReview(main, sv){
   <div class="card">
     <span class="step">Steps 3–4 · Species (${seenCount(sv)})</span>
     ${PAPER.length?`<div class="ctl" style="margin:6px 0 8px"><span class="ctl-l">Order</span><div class="sortseg" role="radiogroup" aria-label="Species order">${[["paper","REEF paper form"],["form","Family groups"]].map(([k,t])=>`<button type="button" role="radio" data-sumorder="${k}" aria-checked="${sumOrder(sv)===k}">${t}</button>`).join("")}</div></div>`:""}
-    ${sumOrder(sv)==="paper"&&seenCount(sv)?(()=>{ const {groups:pg,extra}=paperRows(sv); return `<p class="hint">Same order as reef.org with <b>Species List Order: (OLD) Underwater Paper v4 2016</b>. Rows you didn't see are greyed out (leave them at None).</p><table class="sumtable">`
+    ${sumOrder(sv)==="paper"&&seenCount(sv)?(()=>{ const {groups:pg,extra}=paperRows(sv); return `<p class="hint">Same order as reef.org with <b>Species List Order: ${esc(PAPER_NAME)}</b>. Rows you didn't see are greyed out (leave them at None).</p><table class="sumtable">`
       + pg.map(({g,rows})=>`<tr class="fh"><td colspan="3">${esc(g)}</td></tr>`+rows.map(({s,v})=>`<tr class="${v?"":"nos"}"><td class="c">${s.code}</td><td>${esc(s.name)}</td><td class="v">${v||"–"}</td></tr>`).join("")).join("")
       + (extra.length?`<tr class="fh"><td colspan="3">Not on the paper form · add on REEF's “Goto Unlisted Species” page</td></tr>`+extra.map(({s,v})=>`<tr><td class="c">${s.code||"—"}</td><td>${esc(s.name)}<div class="hint">${esc(groupLabel(s))}</div></td><td class="v">${v}</td></tr>`).join(""):"")
       + (sv.unlisted?.length?`<tr class="fh"><td colspan="3">Unlisted</td></tr>`+sv.unlisted.map(u=>`<tr><td class="c">—</td><td>${esc(u.name)}${u.sci?`<div class="hint"><i>${esc(u.sci)}</i></div>`:""}</td><td class="v">${u.v}</td></tr>`).join(""):"")

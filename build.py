@@ -196,6 +196,14 @@ def paper_form(region, species):
     return groups
 
 
+def paper_name(region):
+    """The REEF "Species List Order" name of the paper form, from a "# name: …" line in paper.txt."""
+    for l in read(src / region / "paper.txt").splitlines():
+        if l.startswith("# name:"):
+            return l.split(":", 1)[1].strip()
+    return ""
+
+
 (root / "data").mkdir(exist_ok=True)
 date = read(src / "data_date.txt")
 built, manifest, root_of, all_issues = [], [], {}, {}
@@ -220,7 +228,7 @@ for r in CONFIG:
     data = {"region": region, **info, "date": date, "sites": sites, "species": species,
             "unlisted": unlisted, "freq": freq, "quick": quick_codes(region, species, freq), "famOrder": fam_order,
             "coords": coords, "formGroups": form_order(region, species), "seen": seen, "seenN": seen_n,
-            "paper": paper_form(region, species)}
+            "paper": paper_form(region, species), "paperName": paper_name(region)}
     (root / "data" / f"{region}.json").write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
     built.append({"code": region, "name": info["name"], "long": info["long"], "surveyTypes": info["surveyTypes"]})
     manifest.append({"file": f"data/{region}.json", "precache": bool(r.get("precache"))})
