@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b6b78">
+<meta name="theme-color" content="#0077c8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,24 +18,27 @@
 <style>
 /* Layout: one-column phone app, sticky top bar, bottom tab bar; big tap targets for wet hands and sun glare. */
 :root{
-  --bg:#eef3f2; --surface:#ffffff; --ink:#0f2a30; --muted:#557077;
-  --accent:#0b6b78; --accent-ink:#ffffff; --line:#cfdcdc; --soft:#dcebea;
+  --bg:#eef6fc; --surface:#ffffff; --ink:#0a2a45; --muted:#4f6b82;
+  --accent:#0077c8; --accent-ink:#ffffff; --line:#c6dff0; --soft:#d6ebf9; --fam:#00508a;
+  --head:#0077c8; --head-ink:#ffffff; --hi:#ffd23f; --hi-ink:#3a2e00; --hi-mark:#f2b705; --dot:#0b3d6e;
   --warn:#b4471b; --ok:#2e7d4f;
-  --S:#5e8f96; --F:#2f7f8a; --M:#0b5f6b; --A:#0a3d47; --P:#7a5a12;
+  --S:#ffe98a; --F:#ffd23f; --M:#f5b700; --A:#e09a00; --P:#7a5a12;
   --display:"Barlow Condensed","Arial Narrow",sans-serif;
   --body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0a1a1e; --surface:#11262b; --ink:#e3f0ef; --muted:#93adb1;
-  --accent:#3fb6c2; --accent-ink:#04191d; --line:#24434a; --soft:#173339;
+  --bg:#071a2b; --surface:#0e2640; --ink:#e4eef8; --muted:#93aec6;
+  --accent:#4fb3ff; --accent-ink:#04182b; --line:#21405e; --soft:#12304e; --fam:#8cc8f5;
+  --head:#0a5a9c; --head-ink:#ffffff; --hi:#ffd23f; --hi-ink:#2e2400; --hi-mark:#ffd23f; --dot:#0b3d6e;
   --warn:#f08a5d; --ok:#6cc893;
-  --S:#5c8b91; --F:#3a9aa5; --M:#2ab3c0; --A:#7fe0e8; --P:#d9b45a; color-scheme:dark;}}
+  --S:#ffe98a; --F:#ffd23f; --M:#f5b700; --A:#e09a00; --P:#d9b45a; color-scheme:dark;}}
 :root[data-theme="dark"]{
-  --bg:#0a1a1e; --surface:#11262b; --ink:#e3f0ef; --muted:#93adb1;
-  --accent:#3fb6c2; --accent-ink:#04191d; --line:#24434a; --soft:#173339;
+  --bg:#071a2b; --surface:#0e2640; --ink:#e4eef8; --muted:#93aec6;
+  --accent:#4fb3ff; --accent-ink:#04182b; --line:#21405e; --soft:#12304e; --fam:#8cc8f5;
+  --head:#0a5a9c; --head-ink:#ffffff; --hi:#ffd23f; --hi-ink:#2e2400; --hi-mark:#ffd23f; --dot:#0b3d6e;
   --warn:#f08a5d; --ok:#6cc893;
-  --S:#5c8b91; --F:#3a9aa5; --M:#2ab3c0; --A:#7fe0e8; --P:#d9b45a; color-scheme:dark;}
+  --S:#ffe98a; --F:#ffd23f; --M:#f5b700; --A:#e09a00; --P:#d9b45a; color-scheme:dark;}
 
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -44,10 +47,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .app{display:flex;flex-direction:column;height:100%;max-width:720px;margin:0 auto}
-header.top{position:sticky;top:0;z-index:5;background:var(--accent);color:var(--accent-ink);padding:calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 10px calc(16px + env(safe-area-inset-left));display:flex;align-items:center;gap:12px}
+header.top{position:sticky;top:0;z-index:5;background:var(--head);color:var(--head-ink);padding:calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 10px calc(16px + env(safe-area-inset-left));display:flex;align-items:center;gap:12px}
 header.top h1{font:700 22px/1 var(--display);letter-spacing:.04em;text-transform:uppercase;margin:0;flex:1;text-wrap:balance}
 header.top .sub{font-size:13px;opacity:.85}
-.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.18);white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 9px;border-radius:999px;background:var(--hi);color:var(--hi-ink);white-space:nowrap}
 .pill .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
 main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 main>*{flex-shrink:0}
@@ -60,7 +63,7 @@ body.kb main{padding-bottom:24px}
 body.kb .sbar:not(:focus-within){position:static}
 nav.tabs button{background:none;border:0;padding:10px 2px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;font:600 14px/1 var(--display);letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
 nav.tabs button .n{font:400 12px/1 var(--body);letter-spacing:0;text-transform:none}
-nav.tabs button[aria-current="page"]{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
+nav.tabs button[aria-current="page"]{color:var(--accent);box-shadow:inset 0 4px 0 var(--hi-mark)}
 h2{font:700 20px/1.1 var(--display);letter-spacing:.05em;text-transform:uppercase;margin:0;text-wrap:balance}
 h3{font:600 16px/1.1 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0;color:var(--muted)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px}
@@ -94,12 +97,12 @@ textarea{min-height:70px}
 .sortseg button:first-child{border-left:0}
 .sortseg button[aria-checked="true"]{background:var(--accent);color:var(--accent-ink)}
 .chips button{flex:none;min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px}
-.chips button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips button[aria-pressed="true"]{background:var(--hi);color:var(--hi-ink);border-color:var(--hi-mark);font-weight:700}
 .splist{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.fam{font:600 13px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:var(--soft);padding:7px 12px}
+.fam{font:600 13px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--fam);background:var(--soft);padding:7px 12px}
 .sp{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 8px 8px 12px;border-top:1px solid var(--line)}
 .sp:first-child{border-top:0}
-.sp.on{box-shadow:inset 4px 0 0 var(--accent)}
+.sp.on{box-shadow:inset 5px 0 0 var(--hi-mark)}
 .sp .nm{font-weight:700;line-height:1.2}
 .sp .sci{font-size:13px;color:var(--muted);font-style:italic}
 .sp .info{display:inline-block;padding:2px 6px;margin-left:2px;color:var(--accent);text-decoration:none;font-weight:400}
@@ -108,10 +111,10 @@ textarea{min-height:70px}
 .sp .sci b{font-style:normal;font-weight:400;font-variant-numeric:tabular-nums}
 .ab{display:flex;gap:4px}
 .ab button{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font:700 18px/1 var(--display)}
-.ab button[aria-pressed="true"][data-v="S"]{background:var(--S);border-color:var(--S);color:#fff}
-.ab button[aria-pressed="true"][data-v="F"]{background:var(--F);border-color:var(--F);color:#fff}
-.ab button[aria-pressed="true"][data-v="M"]{background:var(--M);border-color:var(--M);color:#fff}
-.ab button[aria-pressed="true"][data-v="A"]{background:var(--A);border-color:var(--A);color:var(--bg)}
+.ab button[aria-pressed="true"][data-v="S"]{background:var(--S);border-color:var(--A);color:var(--hi-ink)}
+.ab button[aria-pressed="true"][data-v="F"]{background:var(--F);border-color:var(--A);color:var(--hi-ink)}
+.ab button[aria-pressed="true"][data-v="M"]{background:var(--M);border-color:var(--A);color:var(--hi-ink)}
+.ab button[aria-pressed="true"][data-v="A"]{background:var(--A);border-color:var(--A);color:var(--hi-ink)}
 .ab button[aria-pressed="true"][data-v="P"]{background:var(--P);border-color:var(--P);color:#fff;width:auto;padding:0 10px}
 .ab button[data-v="P"]{width:auto;padding:0 10px;font-size:15px}
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
@@ -885,7 +888,7 @@ function mapSites(){
 function drawSiteDots(fit){
   if(!siteMap) return;
   siteLayer.clearLayers();
-  const css=getComputedStyle(document.documentElement), acc=css.getPropertyValue("--accent").trim()||"#0b6b78";
+  const css=getComputedStyle(document.documentElement), acc=css.getPropertyValue("--dot").trim()||"#0b3d6e";
   const sites=mapSites();
   for(const s of sites){
     const ll=COORDS.get(s.code), busy=(FREQ.get(s.code)?.n||0)>=FREQ_MIN_SURVEYS;
