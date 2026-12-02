@@ -391,7 +391,8 @@ const LABELS={memberNo:"REEF member #",zone:"Zone code (8 digits)",siteName:"Sit
 /* Tab-bar counts: listed species on the Species tab, unlisted on their own tab. */
 function updateCounts(sv){
   $("#nSp").textContent = sv ? Object.keys(sv.counts).length+" seen" : "—";
-  $("#nUnl").textContent = sv ? ((sv.unlisted||[]).length ? (sv.unlisted||[]).length+" added" : "Not on list") : "—";
+  const nu = sv ? (sv.unlisted||[]).length + (PAPER.length ? Object.keys(sv.counts).filter(k=>BYKEY[k]&&!PAPERSET.has(BYKEY[k].code)).length : 0) : 0;
+  $("#nUnl").textContent = sv ? (nu ? nu+" added" : "Not on form") : "—";
 }
 function render(){
   const want = cur() ? regionOf(cur()) : (state.settings.region||"PAC");
@@ -993,7 +994,7 @@ function renderSpecies(main, sv, keepFocus){
   const wantSort = spPref(sv,"spSort","freq");
   const sortBy = (wantSort==="freq" && !freq) ? "az" : wantSort;
   let body="";
-  const unlHits = ui.q.trim() ? unlSearch(ui.q,40) : [];
+  const unlHits = [];   // only the survey's own region's species (Megan, 2026-12-01); other regions: type the name on the Unlisted tab
   if(ui.filter==="paper" && !ui.q.trim()){
     // REEF's paper form, in its exact order and headings (the "Underwater Paper" species order on reef.org's data entry).
     const show=new Set(list.map(s=>s.key));
@@ -1028,7 +1029,7 @@ function renderSpecies(main, sv, keepFocus){
   </div>
   <div class="splist" id="splist">${body}</div>
   <div class="card row">
-    <p class="hint grow" style="margin:0"><b>Not on the ${esc(R.name)} list?</b> Add it on the Unlisted tab (${(sv.unlisted||[]).length} added).</p>
+    <p class="hint grow" style="margin:0">${PAPER.length?`${esc(R.name)} species that aren't on REEF's paper form are also on the <b>Unlisted</b> tab, most seen here first.`:`<b>Not on the ${esc(R.name)} list?</b> Type it in on the Unlisted tab.`}</p>
   </div>
   <button class="btn" data-tab-go="unlisted">Next: unlisted species</button>`;
   main.innerHTML=html;
@@ -1039,35 +1040,37 @@ function renderSpecies(main, sv, keepFocus){
    One search box over REEF's other ~5,500 species (a match on the region's own list is offered as listed, with its
    code); with no search: what's on this survey, the likeliest strays from neighbouring regions, and a free-text add. */
 function renderUnlisted(main, sv, keepFocus){
-  const q=(ui.uq||"").trim(), mine=sv.unlisted||[];
-  const near=R?.near||[], nearNames=near.map(c=>REGIONS.find(r=>r.code===c)?.name||({TEP:"the Tropical Eastern Pacific",PNW:"the Pacific Northwest",HAW:"Hawaii",SOP:"the South Pacific",CIP:"the Indo-Pacific",IORS:"the Indian Ocean & Red Sea",SAS:"the South Atlantic States",NE:"the Northeast",EAM:"the Eastern Atlantic & Med",TWA:"the Caribbean",PAC:"California"})[c]||c).join(", ");
-  const freeRows=mine.map((u,i)=>[u,i]).filter(([u])=>!u.sci).map(([u,i])=>`<div class="sp on"><div><div class="nm">${esc(u.name)}</div><div class="sci">Typed in · ${ABUND[u.v]}</div></div><div class="ab"><button class="btn danger" data-unl-del="${i}" style="min-height:36px;padding:4px 10px">Remove</button></div></div>`).join("");
+  // Only the survey's own region: the region's REEF species that aren't on its paper form (entered on REEF with
+  // "Goto Unlisted Species"). Most seen at this site first. Anything else can still be typed in at the bottom.
+  const q=(ui.uq||"").trim().toLowerCase().replace(/['’]/g,""), words=q.split(/\s+/).filter(Boolean), mine=sv.unlisted||[];
+  const freq=siteFreq(sv.info.zone), pctOf=s=>freq?.pct.get(s.code);
+  const pool=PAPER.length ? SPECIES.filter(s=>!PAPERSET.has(s.code) && (typeAllows(sv,s)||!!sv.counts[s.key])) : [];
+  const order=(a,b)=>(pctOf(b)??-1)-(pctOf(a)??-1)||(SEEN.get(b.code)??-1)-(SEEN.get(a.code)??-1)||a.name.localeCompare(b.name);
+  const row=s=>spRow(s,sv,freq?pctOf(s):undefined);
+  const freeRows=mine.map((u,i)=>`<div class="sp on"><div><div class="nm">${esc(u.name)}</div><div class="sci">${u.sci?esc(u.sci)+" · ":""}Not on REEF's ${esc(R.name)} list · ${ABUND[u.v]}</div></div><div class="ab"><button class="btn danger" data-unl-del="${i}" style="min-height:36px;padding:4px 10px">Remove</button></div></div>`).join("");
   let body="";
-  if(q){
-    const words=q.toLowerCase().replace(/['’]/g,"").split(/\s+/).filter(Boolean);
-    const listed=SPECIES.filter(s=>s.code===q||words.every(w=>spHay(s).includes(w))).slice(0,8);
-    const hits=unlSearch(q,60);
-    if(listed.length) body+=`<div class="fam">On the ${esc(R.name)} list · goes in as a listed species</div>`+listed.map(s=>spRow(s,sv)).join("");
-    if(hits.length) body+=`<div class="fam">Other REEF species · REEF's Unlisted Species step</div>`+hits.map(u=>unlRow(u,sv)).join("");
-    if(!body) body=`<div class="empty">No REEF species match “${esc(q)}”. Type the full name below to add it anyway.</div>`;
+  if(words.length){
+    const hits=SPECIES.filter(s=>s.code===q||words.every(w=>spHay(s).includes(w))).sort(order);
+    const onPaper=hits.filter(s=>PAPERSET.has(s.code)), off=hits.filter(s=>!PAPERSET.has(s.code));
+    body = (off.length?off.slice(0,80).map(row).join(""):"")
+      + (onPaper.length?`<div class="fam">On the paper form · Species tab</div>`+onPaper.map(row).join(""):"");
+    if(!body) body=`<div class="empty">No ${esc(R.name)} species match “${esc(ui.uq)}”. If you're sure of it, type the full name below.</div>`;
+  } else if(!pool.length){
+    body=`<div class="empty">Every species on REEF's ${esc(R.name)} list is on the Species tab. Type anything else below.</div>`;
   } else {
-    const mineU=mine.filter(u=>u.sci), mineSci=new Set(mineU.map(u=>u.sci));
-    const likely=UNL.filter(u=>!mineSci.has(u.sci) && u.regs.some(r=>near.includes(r))).sort((a,b)=>a.name.localeCompare(b.name));
-    // With REEF's paper-form order, listed species that aren't on the form are entered on REEF's Unlisted page too.
-    const offPaper=PAPER.length&&sumOrder(sv)==="paper" ? Object.entries(sv.counts).map(([k,v])=>({s:BYKEY[k],v})).filter(x=>x.s&&!PAPERSET.has(x.s.code)) : [];
-    body = (mineU.length||freeRows?`<div class="fam">On this survey (<span id="unlOnN">${mine.length}</span>)</div>`+mineU.map(u=>unlRow(UNL_BY[u.sci]||{name:u.name,sci:u.sci,fam:u.fam||"",regs:[]},sv)).join("")+freeRows:"")
-      + (offPaper.length?`<div class="fam">Also enter on REEF's Unlisted page · ${esc(R.name)} species not on the paper form</div>`+offPaper.map(({s})=>spRow(s,sv)).join(""):"")
-      + (likely.length?`<div class="fam">Likely strays${nearNames?` from ${esc(nearNames)}`:""} (${likely.length})</div>`+likely.map(u=>unlRow(u,sv)).join(""):"");
+    const onSv=pool.filter(s=>sv.counts[s.key]).sort(order), rest=pool.filter(s=>!sv.counts[s.key]).sort(order);
+    body = (onSv.length||freeRows?`<div class="fam">On this survey (<span id="unlOnN">${onSv.length+mine.length}</span>)</div>`+onSv.map(row).join("")+freeRows:"")
+      + `<div class="fam">${esc(R.name)} species not on the paper form (${rest.length})${freq?" · most seen here first":""}</div>`+rest.map(row).join("");
   }
   main.innerHTML=`
   <div class="sbar">
-    <input type="search" id="uq" placeholder="Search all REEF species" value="${esc(ui.uq||"")}" aria-label="Search unlisted species" autocomplete="off">
-    <p class="hint" style="margin:0">Species that aren't on REEF's ${esc(R.name)} list. They go into REEF's <b>Unlisted Species</b> step. When in doubt, leave it out.</p>
+    <input type="search" id="uq" placeholder="Search ${esc(R.name)} species" value="${esc(ui.uq||"")}" aria-label="Search unlisted species" autocomplete="off">
+    <p class="hint" style="margin:0">${esc(R.name)} species that aren't on REEF's paper form. On reef.org they go in with <b>Goto Unlisted Species</b>.</p>
     <div class="legend"><span><b>S</b> 1</span><span><b>F</b> 2–10</span><span><b>M</b> 11–100</span><span><b>A</b> 101+</span><span>Tap again to clear</span></div>
   </div>
   <div class="splist" id="splist">${body}</div>
   <div class="card">
-    <h3>Still can't find it? Type the name</h3>
+    <h3>Not on REEF's ${esc(R.name)} list at all? Type the name</h3>
     <input type="text" id="unlName" list="unlNames" autocomplete="off" placeholder="Common or scientific name" aria-label="Unlisted species name"><datalist id="unlNames"></datalist>
     <div class="row" style="margin-top:8px"><select id="unlV" class="grow" style="flex:1" aria-label="Abundance">${["S","F","M","A"].map(a=>`<option value="${a}">${a} · ${ABUND[a]}</option>`).join("")}</select><button class="btn ghost" data-act="unl-add">Add</button></div>
   </div>
@@ -1216,11 +1219,11 @@ function renderReview(main, sv){
 })();
 
 /* ---------- Events ---------- */
-/* "Type the name" box: suggests every species on the region's REEF list, then REEF's other species. Filled on first focus. */
+/* "Type the name" box: suggests every species on the survey region's REEF list. Filled on first focus. */
 document.addEventListener("focusin", e=>{
   if(e.target.id!=="unlName") return; const dl=$("#unlNames"); if(!dl||dl.childElementCount) return;
   const opt=(v,l)=>`<option value="${esc(v)}">${esc(l)}</option>`;
-  dl.innerHTML=SPECIES.map(s=>opt(s.name,`${s.code} · ${s.sci}`)).join("")+UNL.map(u=>opt(u.name,`Unlisted · ${u.sci}`)).join("");
+  dl.innerHTML=SPECIES.map(s=>opt(s.name,`${s.code} · ${s.sci}`)).join("");   // the survey's own region only
 });
 /* After you tap an abundance on a search result, the old search text is selected so the next thing you type replaces it.
    The results stay put, so several matches (say, three rockfish) can be tapped in a row. */
@@ -1290,7 +1293,6 @@ document.addEventListener("click", async e=>{
     const cur=sv.unlisted.find(x=>x.sci===sci);
     document.querySelectorAll(`[data-unl="${CSS.escape(sci)}"]`).forEach(b=>{ b.setAttribute("aria-pressed", b.dataset.v===cur?.v); b.closest(".sp").classList.toggle("on",!!cur); });
     updateCounts(sv);
-    const oc=document.getElementById("unlOnN"); if(oc) oc.textContent=sv.unlisted.length;
     searchDone();
     return;
   }
