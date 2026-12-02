@@ -399,6 +399,8 @@ function updateCounts(sv){
 }
 /* Claude helpers (copy-for-Claude buttons and hints) are off unless this phone turns them on in Log › Extras. */
 function claudeOn(){ return !!state.settings.claude; }
+/* GitHub automatic backup is offered only when ticked in Log › Extras, or when this phone already uses it. */
+function ghOn(){ return !!state.settings.ghOpt || !!ghToken(); }
 /* REEF paper form for this survey: the region's form for its survey type (PAC Fish and Invertebrates → "PNW v5 2023"),
    else the region's general one. Sets PAPER (headings + codes), PAPERSET and PAPER_NAME. */
 function paperFor(papers, type){ return (papers||[]).find(p=>p.types.includes(type)) || (papers||[]).find(p=>!p.types.length) || null; }
@@ -526,14 +528,14 @@ function renderLog(main){
     <p class="hint">REEF species lists, sites and site histories ${/^\d{4}-/.test(DATA_DATE)?"updated "+new Date(DATA_DATE+"T12:00:00").toLocaleDateString():"not downloaded yet"}. They refresh from reef.org each month.</p>
     ${ghToken()?`<p class="hint"><b>Automatic backup is on.</b> Every change is saved to a private backup in your GitHub account a few seconds later, whenever you have signal. ${state.settings.ghError?`<b style="color:var(--warn)">Last try failed: ${esc(state.settings.ghError)}.</b> `:state.settings.lastBackupAuto?"Last backed up "+fmtWhen(state.settings.lastBackupAuto)+". ":""}${unsaved.length?`${unsaved.length} change${unsaved.length===1?"":"s"} waiting. `:""}</p>`
     :`<p class="hint">Surveys live only on this phone. ${state.settings.lastBackup?"Last backup "+new Date(state.settings.lastBackup).toLocaleDateString()+".":"<b style='color:var(--warn)'>Not backed up yet.</b>"} ${lb&&unsaved.length?`${unsaved.length} changed since then. `:""}</p>
-    <details class="ghsetup"><summary><b>Automatic backup with a GitHub account</b> (optional)</summary>
+    ${ghOn()?`<details class="ghsetup" open><summary><b>Automatic backup with a GitHub account</b> (optional)</summary>
       <p class="hint">Saves every change to a private backup in your GitHub account, with no tapping. GitHub keeps every earlier version, and a new phone gets your surveys back by turning this on there.</p>
       <ol class="hint" style="padding-left:18px;margin:6px 0">
         <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=REEF%20Dive%20Survey" target="_blank" rel="noopener">Make a GitHub key</a> (the “gist” box is already ticked). Pick “No expiration”, tap <b>Generate token</b>, and copy it.</li>
         <li>Paste it here. It stays on this phone only.</li>
       </ol>
       <div class="row"><input type="password" id="ghTokenIn" class="grow" placeholder="ghp_…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub key"><button class="btn sm" data-act="gh-on">Turn on</button></div>
-    </details>`}
+    </details>`:""}`}
     <div class="row">
       ${claudeOn()?`<button class="btn ghost" data-act="copy-ready">Copy all ready surveys for Claude</button>`:""}
       ${counts.ready?`<button class="btn ghost" data-act="all-entered">Mark ${counts.ready===1?"the ready survey":"all "+counts.ready+" ready"} as entered</button>`:""}
@@ -553,6 +555,8 @@ function renderLog(main){
   <details class="card"><summary class="hint" style="cursor:pointer"><b>Extras</b></summary>
     <label class="row" style="margin-top:10px;gap:10px;align-items:flex-start"><input type="checkbox" id="claudeOpt" ${claudeOn()?"checked":""} style="width:22px;height:22px;flex:none;margin-top:2px">
       <span class="hint" style="margin:0"><b>Claude helpers.</b> Adds buttons that copy your surveys as data for Claude, which can fill in REEF's form for you. Only on this phone.</span></label>
+    <label class="row" style="margin-top:10px;gap:10px;align-items:flex-start"><input type="checkbox" id="ghOpt" ${ghOn()?"checked":""} ${ghToken()?"disabled":""} style="width:22px;height:22px;flex:none;margin-top:2px">
+      <span class="hint" style="margin:0"><b>Automatic backup with GitHub.</b> Shows the setup for saving every change to a private backup in your own GitHub account (needs a free GitHub account).${ghToken()?" It's on; turn it off under Send &amp; back up.":""}</span></label>
   </details>`;
 }
 
@@ -1411,7 +1415,7 @@ document.addEventListener("click", async e=>{
   if(act==="del"){ deleteSurvey(sv.id); return; }
 });
 for(const ev of ["change","focusout"]) document.addEventListener(ev, e=>{ if(e.target.id==="memberNo"||e.target.id==="lastName") saveDiverField(e.target); });
-document.addEventListener("change", e=>{ if(e.target.id==="claudeOpt"){ state.settings.claude=e.target.checked; state.settings.updatedAt=Date.now(); persist(); toast(e.target.checked?"Claude helpers on":"Claude helpers off"); } });
+document.addEventListener("change", e=>{ if(e.target.id==="ghOpt"){ state.settings.ghOpt=e.target.checked; state.settings.updatedAt=Date.now(); persist(); render(); return; } if(e.target.id==="claudeOpt"){ state.settings.claude=e.target.checked; state.settings.updatedAt=Date.now(); persist(); toast(e.target.checked?"Claude helpers on":"Claude helpers off"); } });
 document.addEventListener("change", e=>{
   if(e.target.id!=="nsLoc") return;
   const sv=cur(); if(!sv?.info.newSite) return;
