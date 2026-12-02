@@ -1,0 +1,102 @@
+# REEF data entry › Species List Order "PNW v5 2023": REEF's paper form with fish and invertebrates.
+# name: PNW v5 2023
+# types: Fish and Invertebrates
+# Megan uses this one for California Fish and Invertebrates surveys (2026-12-01). Copied from her reef.org printout.
+# One line per species: family heading|species code.
+Flatfish|0239
+Flatfish|0025
+Flatfish|0026
+Greenling and Combfish (Greenling & Combfish)|0029
+Greenling and Combfish (Greenling & Combfish)|0030
+Greenling and Combfish (Greenling & Combfish)|0032
+Greenling and Combfish (Greenling & Combfish)|0033
+Gunnel and Prickleback|0231
+Gunnel and Prickleback|0013
+Gunnel and Prickleback|0015
+Rockfish|0045
+Rockfish|0048
+Rockfish|0052
+Rockfish|0057
+Rockfish|0058
+Rockfish|0065
+Rockfish|0353
+Sculpin (Cottidae)|0068
+Sculpin (Cottidae)|0069
+Sculpin (Cottidae)|0246
+Sculpin (Cottidae)|0258
+Sculpin (Cottidae)|0076
+Sculpin (Cottidae)|0298
+Sculpin (Cottidae)|0078
+Sculpin (Cottidae)|0304
+Surfperch (Embiotocidae)|0116
+Surfperch (Embiotocidae)|0117
+Surfperch (Embiotocidae)|0122
+Surfperch (Embiotocidae)|0123
+Other|0107
+Other|0137
+Other|0138
+Other|0008
+Annelida - Worms|0193
+Annelida - Worms|0192
+Arthropods (Arthropoda)|0150
+Arthropods (Arthropoda)|0151
+Arthropods (Arthropoda)|0152
+Arthropods (Arthropoda)|0153
+Arthropods (Arthropoda)|0520
+Arthropods (Arthropoda)|0155
+Arthropods (Arthropoda)|0521
+Arthropods (Arthropoda)|0156
+Arthropods (Arthropoda)|0157
+Arthropods (Arthropoda)|0522
+Bryozoans (Bryozoa)|0158
+Bryozoans (Bryozoa)|0404
+Cnidaria - Anemones|0159
+Cnidaria - Anemones|0160
+Cnidaria - Anemones|0161
+Cnidaria - Anemones|0162
+Cnidaria - Anemones|0163
+Cnidaria - Jellies|0165
+Cnidaria - Jellies|0164
+Cnidaria - Other Cnidarians|0166
+Cnidaria - Other Cnidarians|0167
+Cnidaria - Other Cnidarians|0524
+Cnidaria - Other Cnidarians|0168
+Echinodermata - Sea Cucumbers|0169
+Echinodermata - Sea Cucumbers|0170
+Echinodermata - Sea Stars|0171
+Echinodermata - Sea Stars|0172
+Echinodermata - Sea Stars|0173
+Echinodermata - Sea Stars|0527
+Echinodermata - Sea Urchins and Sand Dollars|0174
+Echinodermata - Sea Urchins and Sand Dollars|0175
+Echinodermata - Sea Urchins and Sand Dollars|0176
+Other Echinoderms|0525
+Other Echinoderms|0526
+Mollusca - Nudibranchs|0528
+Mollusca - Nudibranchs|0177
+Mollusca - Nudibranchs|0419
+Mollusca - Nudibranchs|0178
+Mollusca - Nudibranchs|0179
+Mollusca - Nudibranchs|0180
+Mollusca - Snails|0182
+Mollusca - Snails|0183
+Mollusca - Snails|0184
+Other Mollusks|0181
+Other Mollusks|0185
+Other Mollusks|0186
+Other Mollusks|0187
+Other Mollusks|0530
+Porifera - Sponges|0188
+Porifera - Sponges|0189
+Porifera - Sponges|0531
+Urochordata - Tunicates|0532
+Urochordata - Tunicates|0190
+Urochordata - Tunicates|0191
+Marine Plants and Algae|0442
+Marine Plants and Algae|0443
+Marine Plants and Algae|0517
+Marine Plants and Algae|0519
+Urochordata - Invasive/Non-Native Tunicates|0194
+Urochordata - Invasive/Non-Native Tunicates|0195
+Urochordata - Invasive/Non-Native Tunicates|0196
+Invasive Crabs (Arthropoda)|0154

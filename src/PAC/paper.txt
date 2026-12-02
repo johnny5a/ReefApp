@@ -1,5 +1,6 @@
 # REEF data entry › Species List Order "(OLD) Underwater Paper v4 2016" (California, Fish Only).
 # name: (OLD) Underwater Paper v4 2016
+# types: Fish Only, Invertebrates Only
 # Copied by hand from reef.org/dataentry on 2026-12-01. One line per species: family heading|species code.
 # The app shows these in this exact order, under these headings (Species tab › "REEF paper form", and Submit).
 Damselfish (Pomacentridae)|0005

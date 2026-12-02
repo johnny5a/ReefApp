@@ -214,7 +214,7 @@ const tidy = n => n.replace(/\s+/g," ").trim();
 
 // Filled by useRegion(); every list below belongs to the region currently loaded.
 let R = null;                                   // {region,name,long,root,near,habitats,date}
-let PAPER=[], PAPER_NAME="", PAPERSET=new Set(), SEEN_N=0, COORDS=new Map(), SPECIES=[], BYKEY={}, QUICKSET=new Set(), SEEN=new Map(), FREQ=new Map(), UNL=[], UNL_BY={}, ZONES=new Map(), SITE_LIST=[], SITE_BY_CODE={}, HABITATS=[], DATA_DATE="";
+let PAPERS=[], PAPER=[], PAPER_NAME="", PAPERSET=new Set(), SEEN_N=0, COORDS=new Map(), SPECIES=[], BYKEY={}, QUICKSET=new Set(), SEEN=new Map(), FREQ=new Map(), UNL=[], UNL_BY={}, ZONES=new Map(), SITE_LIST=[], SITE_BY_CODE={}, HABITATS=[], DATA_DATE="";
 const regionCache = {};
 
 function zoneParents(code){ const out=[]; for(let k=code.length-1;k>=1;k--){ const p=code.slice(0,k); if(ZONES.has(p)) out.unshift(p); } return out; }
@@ -235,10 +235,10 @@ function parseRegion(d){
   const fg = d.formGroups; const formNames = fg?.names||[];
   if(fg) for(const sp of species){ const g=fg.codes[sp.code]; if(g){ sp.gi=g[0]; sp.gp=g[1]; } }
   const coords = new Map((d.coords||"").split("\n").filter(Boolean).map(l=>{ const [c,la,lo,fl]=l.split("|"); return [c,[+la,+lo,fl==="a"]]; }));
-  return {meta:{region:d.region,name:d.name,long:d.long,root:d.root,near:d.near||[],habitats:d.habitats||[],date:d.date||"",famOrder,formNames,example:d.example||"Site name, area, or zone code"}, species, coords, unl, zones, freq, quick:new Set(d.quick||[]), seen:new Map((d.seen||"").split(",").filter(Boolean).map(x=>{const [c,p]=x.split(":"); return [c,+p];})), seenN:d.seenN||0, paper:d.paper||[], paperName:d.paperName||""};
+  return {meta:{region:d.region,name:d.name,long:d.long,root:d.root,near:d.near||[],habitats:d.habitats||[],date:d.date||"",famOrder,formNames,example:d.example||"Site name, area, or zone code"}, species, coords, unl, zones, freq, quick:new Set(d.quick||[]), seen:new Map((d.seen||"").split(",").filter(Boolean).map(x=>{const [c,p]=x.split(":"); return [c,+p];})), seenN:d.seenN||0, papers:d.papers||(d.paper?.length?[{name:d.paperName||"",types:[],groups:d.paper}]:[])};
 }
 function useRegion(x){
-  R=x.meta; COORDS=x.coords; SPECIES=x.species; BYKEY=Object.fromEntries(SPECIES.map(s=>[s.key,s])); QUICKSET=x.quick; SEEN=x.seen; SEEN_N=x.seenN; PAPER=x.paper||[]; PAPER_NAME=x.paperName||"REEF paper form"; PAPERSET=new Set(PAPER.flatMap(g=>g[1]));
+  R=x.meta; COORDS=x.coords; SPECIES=x.species; BYKEY=Object.fromEntries(SPECIES.map(s=>[s.key,s])); QUICKSET=x.quick; SEEN=x.seen; SEEN_N=x.seenN; PAPERS=x.papers||[]; usePaper(cur());
   UNL=x.unl; UNL_BY=Object.fromEntries(UNL.map(u=>[u.sci,u])); FREQ=x.freq; ZONES=x.zones; HABITATS=R.habitats; DATA_DATE=R.date;
   SITE_LIST=[...ZONES.entries()].filter(([c,n])=>c.length===8 && !/^Please use/i.test(n)).map(([code,name])=>({code,name:tidy(name),area:areaLabel(code),hay:(name+" "+zoneParents(code).map(p=>ZONES.get(p)).join(" ")).toLowerCase().replace(/['’.]/g,"")}));
   SITE_BY_CODE=Object.fromEntries(SITE_LIST.map(s=>[s.code,s]));
@@ -399,11 +399,16 @@ function updateCounts(sv){
 }
 /* Claude helpers (copy-for-Claude buttons and hints) are off unless this phone turns them on in Log › Extras. */
 function claudeOn(){ return !!state.settings.claude; }
+/* REEF paper form for this survey: the region's form for its survey type (PAC Fish and Invertebrates → "PNW v5 2023"),
+   else the region's general one. Sets PAPER (headings + codes), PAPERSET and PAPER_NAME. */
+function paperFor(papers, type){ return (papers||[]).find(p=>p.types.includes(type)) || (papers||[]).find(p=>!p.types.length) || null; }
+function usePaper(sv){ const p=paperFor(PAPERS, reefType(sv)); PAPER=p?.groups||[]; PAPER_NAME=p?.name||"REEF paper form"; PAPERSET=new Set(PAPER.flatMap(g=>g[1])); }
 function render(){
   const want = cur() ? regionOf(cur()) : (state.settings.region||"PAC");
   if(R?.region!==want){ loadRegion(want).then(ok=>{ if(ok) render(); }); if(!R){ $("#main").innerHTML=`<div class="empty">Loading REEF data…</div>`; return; } }
   document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-current", b.dataset.tab===(ui.tab==="site"?"dive":ui.tab)?"page":"false"));
   const sv=cur();
+  if(R) usePaper(sv);
   const n=Object.values(state.surveys).length;
   $("#nLog").textContent = n+" survey"+(n===1?"":"s");
   updateCounts(sv);
@@ -1148,7 +1153,7 @@ function summaryText(sv){
 function autofillJSON(sv, pack){
   pack = pack || regionCache[regionOf(sv)] || regionCache[R.region];
   const i=sv.info, BYKEY=pack.byKey;   // this survey's region, not whichever one is on screen
-  const onPaper=new Set((pack.paper||[]).flatMap(g=>g[1]));   // REEF's paper-form species; the rest go in via "Goto Unlisted Species" in that list order
+  const onPaper=new Set((paperFor(pack.papers, reefType(sv))?.groups||[]).flatMap(g=>g[1]));   // REEF's paper-form species; the rest go in via "Goto Unlisted Species" in that list order
   return JSON.stringify({app:"REEF Dive Survey",region:pack.meta.region,memberNo:state.settings.memberNo,lastName:state.settings.lastName,
     surveyType:reefType(sv),scubaOrSnorkel:i.snorkel?"Snorkel":"Scuba",date:i.date,startTime:i.startTime,startHourRounded:roundHour(i.startTime),
     zoneCode:i.zone,siteName:i.siteName,

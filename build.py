@@ -179,29 +179,31 @@ def form_order(region, species):
     return {"names": names, "codes": codes}
 
 
-def paper_form(region, species):
-    """REEF's paper-form species list (data entry › Species List Order "Underwater Paper"), hand-copied into
-    paper.txt as "heading|code" lines: [[heading, [codes...]], ...] in REEF's order. Codes not in species.txt are dropped."""
+def paper_forms(region, species):
+    """REEF's paper-form species lists (data entry › Species List Order), hand-copied into src/<ID>/paper*.txt as
+    "heading|code" lines, with "# name: <Species List Order>" and optional "# types: <survey type>, …" (which survey
+    types use it; none = every type). Returns [{"name", "types", "groups": [[heading, [codes]], …]}].
+    Codes not in species.txt are dropped."""
     listed = {l.split("|")[0] for l in species.splitlines()}
-    groups = []
-    for l in read(src / region / "paper.txt").splitlines():
-        if l.startswith("#") or l.count("|") != 1:
-            continue
-        head, code = (x.strip() for x in l.split("|"))
-        if code not in listed:
-            continue
-        if not groups or groups[-1][0] != head:
-            groups.append([head, []])
-        groups[-1][1].append(code)
-    return groups
-
-
-def paper_name(region):
-    """The REEF "Species List Order" name of the paper form, from a "# name: …" line in paper.txt."""
-    for l in read(src / region / "paper.txt").splitlines():
-        if l.startswith("# name:"):
-            return l.split(":", 1)[1].strip()
-    return ""
+    forms = []
+    for f in sorted((src / region).glob("paper*.txt")):
+        name, types, groups = "", [], []
+        for l in read(f).splitlines():
+            if l.startswith("# name:"):
+                name = l.split(":", 1)[1].strip()
+            elif l.startswith("# types:"):
+                types = [t.strip() for t in l.split(":", 1)[1].split(",") if t.strip()]
+            if l.startswith("#") or l.count("|") != 1:
+                continue
+            head, code = (x.strip() for x in l.split("|"))
+            if code not in listed:
+                continue
+            if not groups or groups[-1][0] != head:
+                groups.append([head, []])
+            groups[-1][1].append(code)
+        if groups:
+            forms.append({"name": name, "types": types, "groups": groups})
+    return forms
 
 
 (root / "data").mkdir(exist_ok=True)
@@ -228,7 +230,7 @@ for r in CONFIG:
     data = {"region": region, **info, "date": date, "sites": sites, "species": species,
             "unlisted": unlisted, "freq": freq, "quick": quick_codes(region, species, freq), "famOrder": fam_order,
             "coords": coords, "formGroups": form_order(region, species), "seen": seen, "seenN": seen_n,
-            "paper": paper_form(region, species), "paperName": paper_name(region)}
+            "papers": paper_forms(region, species)}
     (root / "data" / f"{region}.json").write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
     built.append({"code": region, "name": info["name"], "long": info["long"], "surveyTypes": info["surveyTypes"]})
     manifest.append({"file": f"data/{region}.json", "precache": bool(r.get("precache"))})
