@@ -1,0 +1,69 @@
+# REEF data entry › Species List Order "(OLD) Underwater Paper v4 2016", Invertebrates Only.
+# name: (OLD) Underwater Paper v4 2016
+# types: Invertebrates Only
+# From Megan's reef.org printout (2026-12-01). Three headings wrap in the PDF and were fixed by hand:
+# Cnidaria - Gorgonians/Corals/Hydrocorals, Echinodermata - Sea Cucumbers, Echinodermata - Sea Urchins and Sand Dollars.
+# One line per species: family heading|species code.
+Annelida - Worms|0438
+Annelida - Worms|0439
+Annelida - Worms|0440
+Arthropoda|0400
+Arthropoda|0151
+Arthropoda|0401
+Arthropoda|0155
+Arthropoda|0402
+Arthropoda|0403
+Bryozoan (Bryozoa)|0404
+Bryozoan (Bryozoa)|0158
+Bryozoan (Bryozoa)|0405
+Bryozoan (Bryozoa)|0406
+Cnidaria - Anemones|0161
+Cnidaria - Anemones|0162
+Cnidaria - Anemones|0163
+Cnidaria - Gorgonians/Corals/Hydrocorals|0407
+Cnidaria - Gorgonians/Corals/Hydrocorals|0408
+Cnidaria - Gorgonians/Corals/Hydrocorals|0410
+Cnidaria - Gorgonians/Corals/Hydrocorals|0166
+Cnidaria - Gorgonians/Corals/Hydrocorals|0409
+Echinodermata - Sea Cucumbers|0169
+Echinodermata - Sea Cucumbers|0411
+Echinodermata - Sea Stars|0412
+Echinodermata - Sea Stars|0413
+Echinodermata - Sea Stars|0171
+Echinodermata - Sea Stars|0414
+Echinodermata - Sea Stars|0173
+Echinodermata - Sea Urchins and Sand Dollars|0415
+Echinodermata - Sea Urchins and Sand Dollars|0416
+Echinodermata - Sea Urchins and Sand Dollars|0176
+Echinodermata - Sea Urchins and Sand Dollars|0417
+Echinodermata - Sea Urchins and Sand Dollars|0174
+Mollusca - Abalone|0429
+Mollusca - Abalone|0430
+Mollusca - Abalone|0431
+Mollusca - Nudibranchs|0178
+Mollusca - Nudibranchs|0418
+Mollusca - Nudibranchs|0419
+Mollusca - Nudibranchs|0420
+Mollusca - Nudibranchs|0421
+Mollusca - Snails|0424
+Mollusca - Snails|0425
+Mollusca - Snails|0426
+Mollusca - Snails|0183
+Mollusca - Snails|0427
+Mollusca - Snails|0428
+Mollusca - Other Mollusks|0185
+Mollusca - Other Mollusks|0187
+Mollusca - Other Mollusks|0422
+Mollusca - Other Mollusks|0423
+Porifera - Sponges|0433
+Porifera - Sponges|0434
+Porifera - Sponges|0435
+Urochordata - Tunicates|0194
+Urochordata - Tunicates|0436
+Urochordata - Tunicates|0437
+Marine Plants and Algae|0441
+Marine Plants and Algae|0442
+Marine Plants and Algae|0443
+Marine Plants and Algae|0444
+Marine Plants and Algae|0445
+Marine Plants and Algae|0446
