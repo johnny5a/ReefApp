@@ -52,6 +52,12 @@ header.top .sub{font-size:13px;opacity:.85}
 main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 main>*{flex-shrink:0}
 nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);max-width:720px;margin:0 auto;padding-bottom:env(safe-area-inset-bottom)}
+/* iPhone keyboard open (body.kb, set from visualViewport): the app shrinks to the space above the keyboard, the tab
+   bar hides, and the species bar stops sticking unless you're typing in it, so the field you're in stays visible. */
+body.kb .app{height:var(--vvh,100%)}
+body.kb nav.tabs{display:none}
+body.kb main{padding-bottom:24px}
+body.kb .sbar:not(:focus-within){position:static}
 nav.tabs button{background:none;border:0;padding:10px 4px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;font:600 15px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 nav.tabs button .n{font:400 12px/1 var(--body);letter-spacing:0;text-transform:none}
 nav.tabs button[aria-current="page"]{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
@@ -1154,6 +1160,27 @@ function renderReview(main, sv){
     <button class="btn danger" data-act="del">Delete survey</button>
   </div>`;
 }
+
+/* ---------- iPhone keyboard ----------
+   iOS doesn't resize the page when the keyboard opens; it slides the whole page up, which hides fields low in the
+   scrolling area (e.g. the unlisted "Type the name" box). Fit the app to the visible area instead and bring the
+   focused field into view. */
+(function(){
+  const vv=window.visualViewport; if(!vv) return;
+  const isField=el=>el&&el.matches&&el.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select");
+  const show=()=>{ const a=document.activeElement; if(!document.body.classList.contains("kb")||!isField(a)) return;
+    if(!a.closest(".sbar")) a.scrollIntoView({block:"center"}); window.scrollTo(0,0); };
+  const fit=()=>{
+    const kb=window.innerHeight-vv.height>120 && isField(document.activeElement);
+    document.documentElement.style.setProperty("--vvh", Math.round(vv.height)+"px");
+    document.body.classList.toggle("kb", kb);
+    if(kb){ window.scrollTo(0,0); requestAnimationFrame(show); }
+  };
+  vv.addEventListener("resize", fit);
+  vv.addEventListener("scroll", ()=>{ if(document.body.classList.contains("kb") && vv.offsetTop>0) window.scrollTo(0,0); });
+  document.addEventListener("focusin", e=>{ if(isField(e.target)) setTimeout(()=>{ fit(); show(); }, 60); });
+  document.addEventListener("focusout", ()=>setTimeout(fit, 60));
+})();
 
 /* ---------- Events ---------- */
 /* "Type the name" box: suggests every species on the region's REEF list, then REEF's other species. Filled on first focus. */
