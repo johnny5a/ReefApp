@@ -1015,6 +1015,9 @@ function renderSpecies(main, sv, keepFocus){
   if(["quick","region","unlisted"].includes(ui.filter)) ui.filter="paper";
   if(ui.filter==="you" && !MINE_ALL.size) ui.filter="paper";
   if(ui.filter==="mine") ui.filter="paper";   // "Seen here before" chip removed (Megan, 2026-12-01)
+  // Only the kinds this survey type covers (Megan, 2026-12-01): Fish Only hides Inverts/Algae, Invertebrates Only hides Fish.
+  const noInv=reefType(sv)==="Fish Only", noFish=reefType(sv)==="Invertebrates Only";
+  if((noInv&&["invert","algae"].includes(ui.filter))||(noFish&&ui.filter==="fish")) ui.filter="paper";
   if(ui.filter==="site" && !freq) ui.filter="paper";
   if(ui.filter==="paper" && !PAPER.length) ui.filter = freq ? "site" : "all";
   const list=filtered(sv);
@@ -1041,7 +1044,7 @@ function renderSpecies(main, sv, keepFocus){
   if(unlHits.length) body+=`<div class="fam">Other REEF species · enter as Unlisted on REEF</div>`+unlHits.map(u=>unlRow(u,sv)).join("");
   if(ui.filter==="mine" && !ui.q.trim() && mineUnl.length) body+=`<div class="fam">Unlisted species you logged here</div>`+mineUnl.map(u=>unlRow(UNL_BY[u.sci]||{name:u.name,sci:u.sci,fam:u.fam||"",regs:[]},sv)).join("");
   const siteName=freq?(freq.own?(sv.info.siteName||"this site"):tidy(ZONES.get(freq.code)||"this area")):"";
-  const chips=[...(PAPER.length?[["paper",`REEF paper form (${PAPERSET.size})`]]:[]),...(freq?[["site","At this site"]]:[]),...(MINE_ALL.size?[["you",`You've seen (${MINE_ALL.size})`]]:[]),["seen",`Logged this dive (${Object.keys(sv.counts).length})`],["fish","Fish"],["invert","Inverts"],["algae","Algae"],["all",`All ${esc(R.name)}`]];
+  const chips=[...(PAPER.length?[["paper",`REEF paper form (${PAPERSET.size})`]]:[]),...(freq?[["site","At this site"]]:[]),...(MINE_ALL.size?[["you",`You've seen (${MINE_ALL.size})`]]:[]),["seen",`Logged this dive (${Object.keys(sv.counts).length})`],...(noFish?[]:[["fish","Fish"]]),...(noInv?[]:[["invert","Inverts"],["algae","Algae"]]),["all",`All ${esc(R.name)}`]];
   const sorts=[...(freq?[["freq","Most seen here"]]:[]),["az","A–Z"],["fam","Family"]];
   const html=`
   <div class="sbar">
