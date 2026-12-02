@@ -1182,7 +1182,7 @@ function renderReview(main, sv){
     <div class="row"><h2 class="grow">Check &amp; submit</h2><span class="badge ${sv.status}">${sv.status==="draft"?"In progress":sv.status==="ready"?"Ready":"Entered"}</span></div>
     ${m.length?`<p class="hint" style="color:var(--warn)"><b>Still needed</b> (tap to fill in): ${m.map(k=>`<button type="button" class="linkbtn" data-goto="${k}">${labelFor(k,sv)}</button>`).join(" · ")}</p>`:`<p class="hint" style="color:var(--ok)"><b>Complete.</b> Everything REEF asks for is filled in.</p>`}
     <div class="row">
-      ${sv.status==="draft"?`<button class="btn grow" data-act="ready" ${m.length?"disabled style='opacity:.5'":""}>Mark ready for REEF</button>`:""}
+      ${sv.status==="draft"?`<button class="btn grow" data-act="ready">Mark ready for REEF</button><button class="btn ghost" data-act="entered">I entered it on REEF</button>`:""}
       ${sv.status==="ready"?`<button class="btn grow" data-act="entered">I entered it on REEF</button><button class="btn ghost" data-act="draft">Back to editing</button>`:""}
       ${sv.status==="entered"?`<button class="btn ghost grow" data-act="draft">Reopen</button>`:""}
     </div>
